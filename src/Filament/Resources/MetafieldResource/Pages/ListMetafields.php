@@ -8,6 +8,7 @@ use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Filament\Resources\MetafieldResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Sync\MetafieldSyncer;
 
@@ -21,12 +22,12 @@ class ListMetafields extends ListRecords
             Actions\CreateAction::make(),
 
             Actions\Action::make('sync_metafields')
-                ->label('Sync Metafields')
+                ->label(Ui::t('Sync Metafields'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading('Sync Metafields')
-                ->modalDescription('This will sync all product metafields from Shopify. Continue?')
+                ->modalHeading(Ui::t('Sync Metafields'))
+                ->modalDescription(Ui::t('This will sync all product metafields from Shopify. Continue?'))
                 ->action(function () {
                     $syncer = app(MetafieldSyncer::class);
                     $stores = Store::where('status', 'active')->get();
@@ -38,8 +39,8 @@ class ListMetafields extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Metafields Synced')
-                        ->body("Synced {$total} metafields from Shopify.")
+                        ->title(Ui::t('Metafields Synced'))
+                        ->body(Ui::t('Synced :count metafields from Shopify.', ['count' => $total]))
                         ->success()
                         ->send();
 

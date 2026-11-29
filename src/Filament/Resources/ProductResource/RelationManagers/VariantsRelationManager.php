@@ -21,6 +21,8 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
 use LaravelShopifySdk\Clients\GraphQLClient;
+use Illuminate\Database\Eloquent\Model;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Variant;
 use LaravelShopifySdk\Services\VariantService;
 
@@ -30,9 +32,16 @@ class VariantsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'sku';
 
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return Ui::t('Variants');
+    }
+
     public function table(Table $table): Table
     {
         return $table
+            ->modelLabel(Ui::t('variant'))
+            ->pluralModelLabel(Ui::t('variants'))
             ->columns([
                 Tables\Columns\ImageColumn::make('image_url')
                     ->label('')
@@ -40,23 +49,25 @@ class VariantsRelationManager extends RelationManager
                     ->size(40)
                     ->defaultImageUrl(fn ($record) => $record->product?->image_url),
                 Tables\Columns\TextColumn::make('title')
-                    ->label('Variant')
+                    ->label(Ui::t('Variant'))
                     ->searchable()
                     ->weight('bold')
                     ->description(fn (Variant $record) => $record->sku ? "SKU: {$record->sku}" : null),
                 Tables\Columns\TextColumn::make('price')
+                    ->label(Ui::t('Price'))
                     ->formatStateUsing(fn ($state, $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->product?->store?->currency ?? 'USD'))
                     ->sortable()
                     ->weight('semibold')
                     ->color('success'),
                 Tables\Columns\TextColumn::make('compare_at_price')
-                    ->label('Compare At')
+                    ->label(Ui::t('Compare At'))
+                    ->visibleFrom('md')
                     ->formatStateUsing(fn ($state, $record) => $state ? \LaravelShopifySdk\Helpers\CurrencyHelper::format($state, $record->product?->store?->currency ?? 'USD') : null)
                     ->sortable()
                     ->color('gray')
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('inventory_quantity')
-                    ->label('Inventory')
+                    ->label(Ui::t('Inventory'))
                     ->formatStateUsing(fn ($state) => $state ?? 0)
                     ->alignCenter()
                     ->badge()
@@ -67,37 +78,40 @@ class VariantsRelationManager extends RelationManager
                         default => 'success',
                     }),
                 Tables\Columns\TextColumn::make('sku')
-                    ->label('SKU')
+                    ->label(Ui::t('SKU'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->copyable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('barcode')
-                    ->label('Barcode')
+                    ->label(Ui::t('Barcode'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->copyable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('shopify_updated_at')
-                    ->label('Updated')
+                    ->label(Ui::t('Updated'))
+                    ->visibleFrom('md')
                     ->since()
                     ->sortable()
                     ->toggleable(),
             ])
             ->filters([
                 Tables\Filters\Filter::make('low_stock')
-                    ->label('Low Stock (≤10)')
+                    ->label(Ui::t('Low Stock (≤10)'))
                     ->query(fn ($query) => $query->whereRaw("json_extract(payload, '$.inventoryQuantity') <= 10")),
                 Tables\Filters\Filter::make('out_of_stock')
-                    ->label('Out of Stock')
+                    ->label(Ui::t('Out of Stock'))
                     ->query(fn ($query) => $query->whereRaw("json_extract(payload, '$.inventoryQuantity') <= 0")),
             ])
             ->headerActions([
                 Action::make('sync_all_variants')
-                    ->label('Sync All from Shopify')
+                    ->label(Ui::t('Sync All from Shopify'))
                     ->icon('heroicon-o-arrow-path')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->modalHeading('Sync Variants')
-                    ->modalDescription('This will sync all variants for this product from Shopify. Continue?')
+                    ->modalHeading(Ui::t('Sync Variants'))
+                    ->modalDescription(Ui::t('This will sync all variants for this product from Shopify. Continue?'))
                     ->action(function () {
                         try {
                             $product = $this->getOwnerRecord();
@@ -105,13 +119,13 @@ class VariantsRelationManager extends RelationManager
                             $service->fetch($product);
 
                             Notification::make()
-                                ->title('Variants Synced')
-                                ->body('All variants have been synced from Shopify.')
+                                ->title(Ui::t('Variants Synced'))
+                                ->body(Ui::t('All variants have been synced from Shopify.'))
                                 ->success()
                                 ->send();
                         } catch (\Exception $e) {
                             Notification::make()
-                                ->title('Sync Failed')
+                                ->title(Ui::t('Sync Failed'))
                                 ->body($e->getMessage())
                                 ->danger()
                                 ->send();
@@ -121,33 +135,33 @@ class VariantsRelationManager extends RelationManager
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make()
-                        ->modalHeading(fn (Variant $record) => $record->title ?: 'Variant Details'),
+                        ->modalHeading(fn (Variant $record) => $record->title ?: Ui::t('Variant Details')),
                     EditAction::make()
-                        ->modalHeading(fn (Variant $record) => 'Edit: ' . ($record->title ?: $record->sku ?: 'Variant'))
+                        ->modalHeading(fn (Variant $record) => Ui::t('Edit: :name', ['name' => $record->title ?: $record->sku ?: Ui::t('Variant')]))
                         ->form(fn (Variant $record) => [
                             TextInput::make('sku')
-                                ->label('SKU')
+                                ->label(Ui::t('SKU'))
                                 ->maxLength(255),
                             TextInput::make('barcode')
-                                ->label('Barcode')
+                                ->label(Ui::t('Barcode'))
                                 ->maxLength(255),
                             TextInput::make('price')
-                                ->label('Price')
+                                ->label(Ui::t('Price'))
                                 ->numeric()
                                 ->prefix($record->product?->store?->currency ?? 'USD')
                                 ->required(),
                             TextInput::make('compare_at_price')
-                                ->label('Compare At Price')
+                                ->label(Ui::t('Compare At Price'))
                                 ->numeric()
                                 ->prefix($record->product?->store?->currency ?? 'USD')
-                                ->helperText('Original price before discount'),
+                                ->helperText(Ui::t('Original price before discount')),
                         ]),
                     Action::make('update_inventory')
-                        ->label('Update Inventory')
+                        ->label(Ui::t('Update Inventory'))
                         ->icon('heroicon-o-archive-box')
                         ->color('warning')
-                        ->modalHeading('Update Inventory')
-                        ->modalDescription(fn (Variant $record) => 'Update stock for: ' . ($record->title ?: $record->sku ?: 'Variant'))
+                        ->modalHeading(Ui::t('Update Inventory'))
+                        ->modalDescription(fn (Variant $record) => Ui::t('Update stock for: :name', ['name' => $record->title ?: $record->sku ?: Ui::t('Variant')]))
                         ->form(function (Variant $record) {
                             $service = new VariantService(new GraphQLClient());
                             $inventoryLevels = [];
@@ -161,8 +175,9 @@ class VariantsRelationManager extends RelationManager
 
                             if (empty($inventoryLevels)) {
                                 $formFields[] = Placeholder::make('no_inventory')
-                                    ->label('')
-                                    ->content(new \Illuminate\Support\HtmlString('<p style="color: #9ca3af;">No inventory data available</p>'));
+                                    ->label(Ui::t('Inventory'))
+                                    ->hiddenLabel()
+                                    ->content(new \Illuminate\Support\HtmlString('<p style="color: #9ca3af;">' . e(Ui::t('No inventory data available')) . '</p>'));
                             } else {
                                 foreach ($inventoryLevels as $index => $level) {
                                     $locationName = $level['location_name'];
@@ -174,8 +189,8 @@ class VariantsRelationManager extends RelationManager
                                         ->numeric()
                                         ->required()
                                         ->default($currentQty)
-                                        ->suffix('units')
-                                        ->helperText("Current: {$currentQty}");
+                                        ->suffix(Ui::t('units'))
+                                        ->helperText(Ui::t('Current: :count', ['count' => $currentQty]));
 
                                     $formFields[] = \Filament\Forms\Components\Hidden::make("quantities.{$index}.location_id")
                                         ->default($locationId);
@@ -196,49 +211,49 @@ class VariantsRelationManager extends RelationManager
                                 }
 
                                 Notification::make()
-                                    ->title('Inventory Updated')
-                                    ->body('Stock quantities have been updated on Shopify.')
+                                    ->title(Ui::t('Inventory Updated'))
+                                    ->body(Ui::t('Stock quantities have been updated on Shopify.'))
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Inventory Update Failed')
+                                    ->title(Ui::t('Inventory Update Failed'))
                                     ->body($e->getMessage())
                                     ->danger()
                                     ->send();
                             }
                         }),
                     Action::make('sync_from_shopify')
-                        ->label('Sync from Shopify')
+                        ->label(Ui::t('Sync from Shopify'))
                         ->icon('heroicon-o-arrow-down-tray')
                         ->color('info')
                         ->requiresConfirmation()
-                        ->modalHeading('Sync Variant')
-                        ->modalDescription('This will sync this variant from Shopify. Continue?')
+                        ->modalHeading(Ui::t('Sync Variant'))
+                        ->modalDescription(Ui::t('This will sync this variant from Shopify. Continue?'))
                         ->action(function (Variant $record) {
                             try {
                                 $service = new VariantService(new GraphQLClient());
                                 $service->fetch($record);
                                 Notification::make()
-                                    ->title('Variant Synced')
-                                    ->body('Variant data has been updated from Shopify.')
+                                    ->title(Ui::t('Variant Synced'))
+                                    ->body(Ui::t('Variant data has been updated from Shopify.'))
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Sync Failed')
+                                    ->title(Ui::t('Sync Failed'))
                                     ->body($e->getMessage())
                                     ->danger()
                                     ->send();
                             }
                         }),
                     Action::make('push_to_shopify')
-                        ->label('Push to Shopify')
+                        ->label(Ui::t('Push to Shopify'))
                         ->icon('heroicon-o-arrow-up-tray')
                         ->color('success')
                         ->requiresConfirmation()
-                        ->modalHeading('Push Variant to Shopify')
-                        ->modalDescription('This will update the variant on Shopify with the current local data.')
+                        ->modalHeading(Ui::t('Push Variant to Shopify'))
+                        ->modalDescription(Ui::t('This will update the variant on Shopify with the current local data.'))
                         ->action(function (Variant $record) {
                             try {
                                 $service = new VariantService(new GraphQLClient());
@@ -249,13 +264,13 @@ class VariantsRelationManager extends RelationManager
                                     'compareAtPrice' => $record->compare_at_price,
                                 ]);
                                 Notification::make()
-                                    ->title('Variant Updated')
-                                    ->body('Variant has been updated on Shopify.')
+                                    ->title(Ui::t('Variant Updated'))
+                                    ->body(Ui::t('Variant has been updated on Shopify.'))
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Update Failed')
+                                    ->title(Ui::t('Update Failed'))
                                     ->body($e->getMessage())
                                     ->danger()
                                     ->send();
@@ -276,18 +291,19 @@ class VariantsRelationManager extends RelationManager
                         Grid::make(3)
                             ->schema([
                                 ImageEntry::make('image_url')
-                                    ->label('')
+                                    ->label(Ui::t('Variant'))
+                                    ->hiddenLabel()
                                     ->height(150)
                                     ->defaultImageUrl(fn (Variant $record) => $record->product?->image_url)
                                     ->columnSpan(1),
                                 Grid::make(1)
                                     ->schema([
                                         TextEntry::make('title')
-                                            ->label('Variant Title')
+                                            ->label(Ui::t('Variant Title'))
                                             ->size('lg')
                                             ->weight('bold'),
                                         TextEntry::make('shopify_id')
-                                            ->label('Shopify ID')
+                                            ->label(Ui::t('Shopify ID'))
                                             ->copyable()
                                             ->color('gray'),
                                     ])
@@ -296,21 +312,21 @@ class VariantsRelationManager extends RelationManager
                     ])
                     ->columnSpanFull(),
 
-                Section::make('Pricing & Inventory')
+                Section::make(Ui::t('Pricing & Inventory'))
                     ->icon('heroicon-o-currency-dollar')
                     ->schema([
                         TextEntry::make('price')
-                            ->label('Price')
+                            ->label(Ui::t('Price'))
                             ->formatStateUsing(fn ($state, Variant $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->product?->store?->currency ?? 'USD'))
                             ->size('lg')
                             ->weight('bold')
                             ->color('success'),
                         TextEntry::make('compare_at_price')
-                            ->label('Compare At Price')
+                            ->label(Ui::t('Compare At Price'))
                             ->formatStateUsing(fn ($state, Variant $record) => $state ? \LaravelShopifySdk\Helpers\CurrencyHelper::format($state, $record->product?->store?->currency ?? 'USD') : null)
                             ->placeholder('—'),
                         TextEntry::make('inventory_quantity')
-                            ->label('Stock Quantity')
+                            ->label(Ui::t('Stock Quantity'))
                             ->badge()
                             ->color(fn ($state) => match (true) {
                                 $state === null => 'gray',
@@ -321,58 +337,58 @@ class VariantsRelationManager extends RelationManager
                     ])
                     ->columns(3),
 
-                Section::make('Identifiers')
+                Section::make(Ui::t('Identifiers'))
                     ->icon('heroicon-o-identification')
                     ->schema([
                         TextEntry::make('sku')
-                            ->label('SKU')
+                            ->label(Ui::t('SKU'))
                             ->copyable()
                             ->placeholder('—'),
                         TextEntry::make('barcode')
-                            ->label('Barcode')
+                            ->label(Ui::t('Barcode'))
                             ->copyable()
                             ->placeholder('—'),
                         TextEntry::make('inventory_item_id')
-                            ->label('Inventory Item ID')
+                            ->label(Ui::t('Inventory Item ID'))
                             ->copyable()
                             ->placeholder('—'),
                     ])
                     ->columns(3),
 
-                Section::make('Shipping & Tax')
+                Section::make(Ui::t('Shipping & Tax'))
                     ->icon('heroicon-o-truck')
                     ->schema([
                         TextEntry::make('weight')
-                            ->label('Weight')
+                            ->label(Ui::t('Weight'))
                             ->formatStateUsing(fn (Variant $record) => $record->weight
                                 ? "{$record->weight} {$record->weight_unit}"
                                 : '—'),
                         TextEntry::make('requires_shipping')
-                            ->label('Requires Shipping')
+                            ->label(Ui::t('Requires Shipping'))
                             ->badge()
                             ->color(fn ($state) => $state ? 'success' : 'gray')
-                            ->formatStateUsing(fn ($state) => $state ? 'Yes' : 'No'),
+                            ->formatStateUsing(fn ($state) => $state ? Ui::t('Yes') : Ui::t('No')),
                         TextEntry::make('taxable')
-                            ->label('Taxable')
+                            ->label(Ui::t('Taxable'))
                             ->badge()
                             ->color(fn ($state) => $state ? 'success' : 'gray')
-                            ->formatStateUsing(fn ($state) => $state ? 'Yes' : 'No'),
+                            ->formatStateUsing(fn ($state) => $state ? Ui::t('Yes') : Ui::t('No')),
                     ])
                     ->columns(3)
                     ->collapsed()
                     ->collapsible(),
 
-                Section::make('Timestamps')
+                Section::make(Ui::t('Timestamps'))
                     ->icon('heroicon-o-clock')
                     ->schema([
                         TextEntry::make('created_at')
-                            ->label('Created')
+                            ->label(Ui::t('Created'))
                             ->dateTime(),
                         TextEntry::make('updated_at')
-                            ->label('Local Updated')
+                            ->label(Ui::t('Local Updated'))
                             ->dateTime(),
                         TextEntry::make('shopify_updated_at')
-                            ->label('Shopify Updated')
+                            ->label(Ui::t('Shopify Updated'))
                             ->dateTime(),
                     ])
                     ->columns(3)

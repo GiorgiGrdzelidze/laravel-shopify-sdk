@@ -8,6 +8,7 @@ use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Filament\Resources\FulfillmentResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Sync\FulfillmentSyncer;
 
@@ -19,12 +20,12 @@ class ListFulfillments extends ListRecords
     {
         return [
             Actions\Action::make('sync_fulfillments')
-                ->label('Sync Fulfillments')
+                ->label(Ui::t('Sync Fulfillments'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading('Sync Fulfillments')
-                ->modalDescription('This will sync all fulfillments from Shopify. Continue?')
+                ->modalHeading(Ui::t('Sync Fulfillments'))
+                ->modalDescription(Ui::t('This will sync all fulfillments from Shopify. Continue?'))
                 ->action(function () {
                     $syncer = app(FulfillmentSyncer::class);
                     $stores = Store::where('status', 'active')->get();
@@ -36,8 +37,8 @@ class ListFulfillments extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Fulfillments Synced')
-                        ->body("Synced {$total} fulfillments from Shopify.")
+                        ->title(Ui::t('Fulfillments Synced'))
+                        ->body(Ui::t('Synced :count fulfillments from Shopify.', ['count' => $total]))
                         ->success()
                         ->send();
 

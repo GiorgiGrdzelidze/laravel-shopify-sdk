@@ -9,6 +9,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use LaravelShopifySdk\Clients\GraphQLClient;
 use LaravelShopifySdk\Filament\Resources\MetafieldResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Sync\ShopifyLog;
 
 class EditMetafield extends EditRecord
@@ -19,33 +20,33 @@ class EditMetafield extends EditRecord
     {
         return [
             Actions\Action::make('push_to_shopify')
-                ->label('Push to Shopify')
+                ->label(Ui::t('Push to Shopify'))
                 ->icon('heroicon-o-cloud-arrow-up')
                 ->color('success')
                 ->visible(fn () => empty($this->record->shopify_id))
                 ->requiresConfirmation()
-                ->modalHeading('Push to Shopify')
-                ->modalDescription('This will create the metafield in Shopify. Continue?')
+                ->modalHeading(Ui::t('Push to Shopify'))
+                ->modalDescription(Ui::t('This will create the metafield in Shopify. Continue?'))
                 ->action(fn () => $this->createOrUpdateInShopify()),
 
             Actions\Action::make('update_in_shopify')
-                ->label('Update in Shopify')
+                ->label(Ui::t('Update in Shopify'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->visible(fn () => !empty($this->record->shopify_id))
                 ->requiresConfirmation()
-                ->modalHeading('Update in Shopify')
-                ->modalDescription('This will update the metafield in Shopify with local changes. Continue?')
+                ->modalHeading(Ui::t('Update in Shopify'))
+                ->modalDescription(Ui::t('This will update the metafield in Shopify with local changes. Continue?'))
                 ->action(fn () => $this->createOrUpdateInShopify()),
 
             Actions\Action::make('delete_from_shopify')
-                ->label('Delete from Shopify')
+                ->label(Ui::t('Delete from Shopify'))
                 ->icon('heroicon-o-trash')
                 ->color('danger')
                 ->visible(fn () => $this->record->shopify_id !== null)
                 ->requiresConfirmation()
-                ->modalHeading('Delete from Shopify')
-                ->modalDescription('This will delete the metafield from Shopify but keep it locally. Continue?')
+                ->modalHeading(Ui::t('Delete from Shopify'))
+                ->modalDescription(Ui::t('This will delete the metafield from Shopify but keep it locally. Continue?'))
                 ->action(fn () => $this->deleteFromShopify()),
 
             Actions\DeleteAction::make(),
@@ -59,8 +60,8 @@ class EditMetafield extends EditRecord
 
         if (!$store) {
             Notification::make()
-                ->title('Error')
-                ->body('No store associated with this metafield.')
+                ->title(Ui::t('Error'))
+                ->body(Ui::t('No store associated with this metafield.'))
                 ->danger()
                 ->send();
             return;
@@ -68,8 +69,8 @@ class EditMetafield extends EditRecord
 
         if (!$metafield->owner_id) {
             Notification::make()
-                ->title('Error')
-                ->body('Metafield must have an owner ID (Shopify GID).')
+                ->title(Ui::t('Error'))
+                ->body(Ui::t('Metafield must have an owner ID (Shopify GID).'))
                 ->danger()
                 ->send();
             return;
@@ -131,15 +132,15 @@ class EditMetafield extends EditRecord
                 );
 
                 Notification::make()
-                    ->title('Pushed to Shopify')
-                    ->body('Metafield has been synced to Shopify.')
+                    ->title(Ui::t('Pushed to Shopify'))
+                    ->body(Ui::t('Metafield has been synced to Shopify.'))
                     ->success()
                     ->send();
             }
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -190,14 +191,14 @@ class EditMetafield extends EditRecord
             $metafield->update(['shopify_id' => null]);
 
             Notification::make()
-                ->title('Deleted from Shopify')
-                ->body('Metafield has been deleted from Shopify. Local copy retained.')
+                ->title(Ui::t('Deleted from Shopify'))
+                ->body(Ui::t('Metafield has been deleted from Shopify. Local copy retained.'))
                 ->success()
                 ->send();
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();

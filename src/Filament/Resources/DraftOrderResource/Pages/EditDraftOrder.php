@@ -9,6 +9,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use LaravelShopifySdk\Clients\GraphQLClient;
 use LaravelShopifySdk\Filament\Resources\DraftOrderResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Sync\ShopifyLog;
 
 class EditDraftOrder extends EditRecord
@@ -19,43 +20,43 @@ class EditDraftOrder extends EditRecord
     {
         return [
             Actions\Action::make('push_to_shopify')
-                ->label('Push to Shopify')
+                ->label(Ui::t('Push to Shopify'))
                 ->icon('heroicon-o-cloud-arrow-up')
                 ->color('success')
                 ->visible(fn () => empty($this->record->shopify_id))
                 ->requiresConfirmation()
-                ->modalHeading('Push to Shopify')
-                ->modalDescription('This will create the draft order in Shopify. Continue?')
+                ->modalHeading(Ui::t('Push to Shopify'))
+                ->modalDescription(Ui::t('This will create the draft order in Shopify. Continue?'))
                 ->action(fn () => $this->createInShopify()),
 
             Actions\Action::make('update_in_shopify')
-                ->label('Update in Shopify')
+                ->label(Ui::t('Update in Shopify'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->visible(fn () => !empty($this->record->shopify_id) && $this->record->status !== 'completed')
                 ->requiresConfirmation()
-                ->modalHeading('Update in Shopify')
-                ->modalDescription('This will update the draft order in Shopify with local changes. Continue?')
+                ->modalHeading(Ui::t('Update in Shopify'))
+                ->modalDescription(Ui::t('This will update the draft order in Shopify with local changes. Continue?'))
                 ->action(fn () => $this->updateInShopify()),
 
             Actions\Action::make('complete_draft')
-                ->label('Complete Order')
+                ->label(Ui::t('Complete Order'))
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->visible(fn () => $this->record->shopify_id && $this->record->status !== 'completed')
                 ->requiresConfirmation()
-                ->modalHeading('Complete Draft Order')
-                ->modalDescription('This will convert the draft order to a real order in Shopify. This action cannot be undone.')
+                ->modalHeading(Ui::t('Complete Draft Order'))
+                ->modalDescription(Ui::t('This will convert the draft order to a real order in Shopify. This action cannot be undone.'))
                 ->action(fn () => $this->completeDraftOrder()),
 
             Actions\Action::make('send_invoice')
-                ->label('Send Invoice')
+                ->label(Ui::t('Send Invoice'))
                 ->icon('heroicon-o-envelope')
                 ->color('info')
                 ->visible(fn () => $this->record->shopify_id && $this->record->status === 'open')
                 ->requiresConfirmation()
-                ->modalHeading('Send Invoice')
-                ->modalDescription('This will send an invoice email to the customer.')
+                ->modalHeading(Ui::t('Send Invoice'))
+                ->modalDescription(Ui::t('This will send an invoice email to the customer.'))
                 ->action(fn () => $this->sendInvoice()),
 
             Actions\DeleteAction::make(),
@@ -69,8 +70,8 @@ class EditDraftOrder extends EditRecord
 
         if (!$store) {
             Notification::make()
-                ->title('Error')
-                ->body('No store associated with this draft order.')
+                ->title(Ui::t('Error'))
+                ->body(Ui::t('No store associated with this draft order.'))
                 ->danger()
                 ->send();
             return;
@@ -141,14 +142,14 @@ class EditDraftOrder extends EditRecord
                 );
 
                 Notification::make()
-                    ->title('Pushed to Shopify')
-                    ->body('Draft order has been created in Shopify.')
+                    ->title(Ui::t('Pushed to Shopify'))
+                    ->body(Ui::t('Draft order has been created in Shopify.'))
                     ->success()
                     ->send();
             }
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -162,8 +163,8 @@ class EditDraftOrder extends EditRecord
 
         if (!$store) {
             Notification::make()
-                ->title('Error')
-                ->body('No store associated with this draft order.')
+                ->title(Ui::t('Error'))
+                ->body(Ui::t('No store associated with this draft order.'))
                 ->danger()
                 ->send();
             return;
@@ -215,13 +216,13 @@ class EditDraftOrder extends EditRecord
             );
 
             Notification::make()
-                ->title('Updated in Shopify')
-                ->body('Draft order has been updated in Shopify.')
+                ->title(Ui::t('Updated in Shopify'))
+                ->body(Ui::t('Draft order has been updated in Shopify.'))
                 ->success()
                 ->send();
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -279,8 +280,8 @@ class EditDraftOrder extends EditRecord
             );
 
             Notification::make()
-                ->title('Order Completed')
-                ->body('Draft order has been converted to order ' . ($order['name'] ?? ''))
+                ->title(Ui::t('Order Completed'))
+                ->body(Ui::t('Draft order has been converted to order :name', ['name' => $order['name'] ?? '']))
                 ->success()
                 ->send();
 
@@ -288,7 +289,7 @@ class EditDraftOrder extends EditRecord
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -332,14 +333,14 @@ class EditDraftOrder extends EditRecord
             ]);
 
             Notification::make()
-                ->title('Invoice Sent')
-                ->body('Invoice has been sent to the customer.')
+                ->title(Ui::t('Invoice Sent'))
+                ->body(Ui::t('Invoice has been sent to the customer.'))
                 ->success()
                 ->send();
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();

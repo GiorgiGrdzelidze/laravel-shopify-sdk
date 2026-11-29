@@ -8,6 +8,7 @@ use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Filament\Resources\ProductTypeResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Product;
 use LaravelShopifySdk\Models\Core\ProductType;
 use LaravelShopifySdk\Models\Core\Store;
@@ -22,12 +23,12 @@ class ListProductTypes extends ListRecords
             Actions\CreateAction::make(),
 
             Actions\Action::make('sync_from_products')
-                ->label('Sync from Products')
+                ->label(Ui::t('Sync from Products'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading('Sync Product Types')
-                ->modalDescription('This will extract all unique product types from your products and create entries for them. Continue?')
+                ->modalHeading(Ui::t('Sync Product Types'))
+                ->modalDescription(Ui::t('This will extract all unique product types from your products and create entries for them. Continue?'))
                 ->action(function () {
                     $stores = Store::where('status', 'active')->get();
                     $totalCreated = 0;
@@ -54,8 +55,8 @@ class ListProductTypes extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Product Types Synced')
-                        ->body("Created {$totalCreated} new product type(s).")
+                        ->title(Ui::t('Product Types Synced'))
+                        ->body(Ui::t('Created :count new product type(s).', ['count' => $totalCreated]))
                         ->success()
                         ->send();
 

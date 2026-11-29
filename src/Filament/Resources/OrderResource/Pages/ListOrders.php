@@ -16,6 +16,7 @@ use Filament\Schemas\Schema;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 use LaravelShopifySdk\Filament\Support\StoreChoice;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Auth\StoreRepository;
 use LaravelShopifySdk\Filament\Resources\OrderResource;
 use LaravelShopifySdk\Filament\Widgets\OrderStatsWidget;
@@ -33,7 +34,7 @@ class ListOrders extends ListRecords
     {
         return [
             Action::make('syncOrders')
-                ->label('Sync Orders')
+                ->label(Ui::t('Sync Orders'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('primary')
                 ->action(function () {
@@ -49,15 +50,15 @@ class ListOrders extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Orders Synced')
-                        ->body("Synced {$totalOrders} orders from Shopify.")
+                        ->title(Ui::t('Orders Synced'))
+                        ->body(Ui::t('Synced :count orders from Shopify.', ['count' => $totalOrders]))
                         ->success()
                         ->send();
                 })
                 ->requiresConfirmation()
-                ->modalHeading('Sync Orders')
-                ->modalDescription('This will sync all orders from Shopify. This may take a few minutes.')
-                ->modalSubmitActionLabel('Start Sync'),
+                ->modalHeading(Ui::t('Sync Orders'))
+                ->modalDescription(Ui::t('This will sync all orders from Shopify. This may take a few minutes.'))
+                ->modalSubmitActionLabel(Ui::t('Start Sync')),
         ];
     }
 

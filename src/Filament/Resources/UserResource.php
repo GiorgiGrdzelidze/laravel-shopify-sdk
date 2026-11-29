@@ -20,6 +20,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use LaravelShopifySdk\Filament\NavigationGroup;
 use LaravelShopifySdk\Filament\Resources\UserResource\Pages;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Filament\Traits\HasShopifyPermissions;
 use LaravelShopifySdk\Models\Access\Role;
 use LaravelShopifySdk\Models\Core\Store;
@@ -67,17 +68,17 @@ class UserResource extends Resource
         $hasTraitMethod = method_exists(app(static::getModel()), 'shopifyRoles');
 
         $components = [
-            Section::make('User Information')
+            Section::make(Ui::t('User Information'))
                 ->icon('heroicon-o-user')
                 ->schema([
                     TextInput::make('name')
-                        ->label('Name')
+                        ->label(Ui::t('Name'))
                         ->required()
                         ->maxLength(255)
                         ->columnSpan(1),
 
                     TextInput::make('email')
-                        ->label('Email')
+                        ->label(Ui::t('Email'))
                         ->email()
                         ->required()
                         ->maxLength(255)
@@ -89,12 +90,13 @@ class UserResource extends Resource
         ];
 
         if ($hasTraitMethod) {
-            $components[] = Section::make('Shopify Roles')
+            $components[] = Section::make(Ui::t('Shopify Roles'))
                 ->icon('heroicon-o-shield-check')
-                ->description('Assign roles to control access to Shopify resources')
+                ->description(Ui::t('Assign roles to control access to Shopify resources'))
                 ->schema([
                     CheckboxList::make('shopify_roles')
-                        ->label('')
+                        ->label(Ui::t('Shopify Roles'))
+                        ->hiddenLabel()
                         ->options(Role::pluck('name', 'id')->toArray())
                         ->descriptions(Role::pluck('description', 'id')->toArray())
                         ->columns(2)
@@ -104,12 +106,13 @@ class UserResource extends Resource
                 ->collapsible()
                 ->columnSpanFull();
 
-            $components[] = Section::make('Store Access')
+            $components[] = Section::make(Ui::t('Store Access'))
                 ->icon('heroicon-o-building-storefront')
-                ->description('Restrict user to specific stores (leave empty for all stores)')
+                ->description(Ui::t('Restrict user to specific stores (leave empty for all stores)'))
                 ->schema([
                     CheckboxList::make('shopify_stores')
-                        ->label('')
+                        ->label(Ui::t('Store Access'))
+                        ->hiddenLabel()
                         ->options(Store::pluck('shop_domain', 'id')->toArray())
                         ->columns(2)
                         ->bulkToggleable()
@@ -118,15 +121,16 @@ class UserResource extends Resource
                 ->collapsible()
                 ->columnSpanFull();
         } else {
-            $components[] = Section::make('Setup Required')
+            $components[] = Section::make(Ui::t('Setup Required'))
                 ->icon('heroicon-o-exclamation-triangle')
                 ->schema([
                     \Filament\Forms\Components\Placeholder::make('trait_warning')
-                        ->label('')
+                        ->label(Ui::t('Setup Required'))
+                        ->hiddenLabel()
                         ->content(new \Illuminate\Support\HtmlString(
                             '<div style="padding: 16px; background: #fef3c7; border-radius: 8px; border: 1px solid #f59e0b;">
-                                <p style="font-weight: 600; color: #92400e; margin-bottom: 8px;">⚠️ HasShopifyRoles Trait Not Found</p>
-                                <p style="color: #78350f; margin-bottom: 12px;">To enable role assignment, add the trait to your User model:</p>
+                                <p style="font-weight: 600; color: #92400e; margin-bottom: 8px;">⚠️ ' . e(Ui::t('HasShopifyRoles Trait Not Found')) . '</p>
+                                <p style="color: #78350f; margin-bottom: 12px;">' . e(Ui::t('To enable role assignment, add the trait to your User model:')) . '</p>
                                 <pre style="background: #1f2937; color: #f3f4f6; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px;">use LaravelShopifySdk\Traits\HasShopifyRoles;
 
 class User extends Authenticatable
@@ -149,17 +153,19 @@ class User extends Authenticatable
 
         $columns = [
             TextColumn::make('name')
-                ->label('Name')
+                ->label(Ui::t('Name'))
                 ->searchable()
                 ->sortable(),
 
             TextColumn::make('email')
-                ->label('Email')
+                ->label(Ui::t('Email'))
+                ->visibleFrom('md')
                 ->searchable()
                 ->sortable(),
 
             TextColumn::make('created_at')
-                ->label('Created')
+                ->label(Ui::t('Created'))
+                ->visibleFrom('md')
                 ->dateTime()
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
@@ -169,7 +175,7 @@ class User extends Authenticatable
         if ($hasTraitMethod) {
             array_splice($columns, 2, 0, [
                 TextColumn::make('shopifyRoles.name')
-                    ->label('Roles')
+                    ->label(Ui::t('Roles'))
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'Super Admin' => 'danger',
@@ -186,7 +192,7 @@ class User extends Authenticatable
         $filters = [];
         if ($hasTraitMethod) {
             $filters[] = SelectFilter::make('role')
-                ->label('Role')
+                ->label(Ui::t('Role'))
                 ->relationship('shopifyRoles', 'name')
                 ->preload();
         }

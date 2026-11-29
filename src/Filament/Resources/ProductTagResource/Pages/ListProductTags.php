@@ -8,6 +8,7 @@ use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Filament\Resources\ProductTagResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Product;
 use LaravelShopifySdk\Models\Core\ProductTag;
 use LaravelShopifySdk\Models\Core\Store;
@@ -22,12 +23,12 @@ class ListProductTags extends ListRecords
             Actions\CreateAction::make(),
 
             Actions\Action::make('sync_from_products')
-                ->label('Sync from Products')
+                ->label(Ui::t('Sync from Products'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading('Sync Product Tags')
-                ->modalDescription('This will extract all unique tags from your products and create entries for them. Continue?')
+                ->modalHeading(Ui::t('Sync Product Tags'))
+                ->modalDescription(Ui::t('This will extract all unique tags from your products and create entries for them. Continue?'))
                 ->action(function () {
                     $stores = Store::where('status', 'active')->get();
                     $totalCreated = 0;
@@ -65,8 +66,8 @@ class ListProductTags extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Product Tags Synced')
-                        ->body("Created {$totalCreated} new product tag(s).")
+                        ->title(Ui::t('Product Tags Synced'))
+                        ->body(Ui::t('Created :count new product tag(s).', ['count' => $totalCreated]))
                         ->success()
                         ->send();
 

@@ -18,6 +18,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use LaravelShopifySdk\Filament\NavigationGroup;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Customer;
 use LaravelShopifySdk\Models\Orders\DraftOrder;
 use LaravelShopifySdk\Models\Core\Store;
@@ -51,16 +52,16 @@ class DraftOrderResource extends Resource
         return $schema
             ->columns(2)
             ->components([
-                Section::make('Customer')
+                Section::make(Ui::t('Customer'))
                     ->schema([
                         Select::make('store_id')
-                            ->label('Store')
+                            ->label(Ui::t('Store'))
                             ->options(Store::where('status', 'active')->pluck('shop_domain', 'id')->toArray())
                             ->required()
                             ->searchable(),
 
                         Select::make('customer_id')
-                            ->label('Customer')
+                            ->label(Ui::t('Customer'))
                             ->options(function ($get) {
                                 $storeId = $get('store_id');
                                 if (!$storeId) {
@@ -75,26 +76,26 @@ class DraftOrderResource extends Resource
                             ->nullable(),
 
                         TextInput::make('email')
-                            ->label('Email')
+                            ->label(Ui::t('Email'))
                             ->email()
                             ->nullable(),
 
                         TextInput::make('phone')
-                            ->label('Phone')
+                            ->label(Ui::t('Phone'))
                             ->tel()
                             ->nullable(),
                     ])
                     ->columns(2),
 
-                Section::make('Order Details')
+                Section::make(Ui::t('Order Details'))
                     ->schema([
                         Textarea::make('note')
-                            ->label('Note')
+                            ->label(Ui::t('Note'))
                             ->rows(3)
                             ->columnSpanFull(),
 
                         Select::make('currency')
-                            ->label('Currency')
+                            ->label(Ui::t('Currency'))
                             ->options([
                                 'USD' => 'USD',
                                 'EUR' => 'EUR',
@@ -112,23 +113,31 @@ class DraftOrderResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Draft')
+                    ->label(Ui::t('Draft Order'))
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('store.shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->toggleable(),
 
                 TextColumn::make('customer.email')
-                    ->label('Customer')
+                    ->label(Ui::t('Customer'))
+                    ->visibleFrom('md')
                     ->searchable()
-                    ->default('No customer'),
+                    ->default(Ui::t('No customer')),
 
                 TextColumn::make('status')
-                    ->label('Status')
+                    ->label(Ui::t('Status'))
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'open' => Ui::t('Open'),
+                        'invoice_sent' => Ui::t('Invoice Sent'),
+                        'completed' => Ui::t('Completed'),
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'open' => 'warning',
                         'invoice_sent' => 'info',
@@ -137,43 +146,45 @@ class DraftOrderResource extends Resource
                     }),
 
                 TextColumn::make('line_items_count')
-                    ->label('Items')
+                    ->label(Ui::t('Items'))
+                    ->visibleFrom('md')
                     ->badge(),
 
                 TextColumn::make('total_price')
-                    ->label('Total')
+                    ->label(Ui::t('Total'))
                     ->formatStateUsing(fn ($state, $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->currency ?? 'USD'))
                     ->sortable(),
 
                 TextColumn::make('created_at')
-                    ->label('Created')
+                    ->label(Ui::t('Created'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('store_id')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->options(Store::pluck('shop_domain', 'id')->toArray()),
 
                 SelectFilter::make('status')
-                    ->label('Status')
+                    ->label(Ui::t('Status'))
                     ->options([
-                        'open' => 'Open',
-                        'invoice_sent' => 'Invoice Sent',
-                        'completed' => 'Completed',
+                        'open' => Ui::t('Open'),
+                        'invoice_sent' => Ui::t('Invoice Sent'),
+                        'completed' => Ui::t('Completed'),
                     ]),
             ])
             ->actions([
                 ViewAction::make(),
                 EditAction::make(),
                 Action::make('send_invoice')
-                    ->label('Send Invoice')
+                    ->label(Ui::t('Send Invoice'))
                     ->icon('heroicon-o-envelope')
                     ->color('info')
                     ->visible(fn (DraftOrder $record) => $record->isOpen())
                     ->requiresConfirmation(),
                 Action::make('complete')
-                    ->label('Complete')
+                    ->label(Ui::t('Complete'))
                     ->icon('heroicon-o-check')
                     ->color('success')
                     ->visible(fn (DraftOrder $record) => !$record->isCompleted())

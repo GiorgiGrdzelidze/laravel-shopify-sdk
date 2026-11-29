@@ -8,6 +8,7 @@ use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Filament\Resources\DraftOrderResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Sync\DraftOrderSyncer;
 
@@ -21,12 +22,12 @@ class ListDraftOrders extends ListRecords
             Actions\CreateAction::make(),
 
             Actions\Action::make('sync_draft_orders')
-                ->label('Sync Draft Orders')
+                ->label(Ui::t('Sync Draft Orders'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading('Sync Draft Orders')
-                ->modalDescription('This will sync all draft orders from Shopify. Continue?')
+                ->modalHeading(Ui::t('Sync Draft Orders'))
+                ->modalDescription(Ui::t('This will sync all draft orders from Shopify. Continue?'))
                 ->action(function () {
                     $syncer = app(DraftOrderSyncer::class);
                     $stores = Store::where('status', 'active')->get();
@@ -38,8 +39,8 @@ class ListDraftOrders extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Draft Orders Synced')
-                        ->body("Synced {$total} draft orders from Shopify.")
+                        ->title(Ui::t('Draft Orders Synced'))
+                        ->body(Ui::t('Synced :count draft orders from Shopify.', ['count' => $total]))
                         ->success()
                         ->send();
 

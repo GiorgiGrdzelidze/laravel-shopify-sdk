@@ -9,6 +9,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Str;
 use LaravelShopifySdk\Filament\Resources\CollectionResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 
 class EditCollection extends EditRecord
@@ -19,37 +20,37 @@ class EditCollection extends EditRecord
     {
         return [
             Actions\Action::make('push_to_shopify')
-                ->label('Push to Shopify')
+                ->label(Ui::t('Push to Shopify'))
                 ->icon('heroicon-o-cloud-arrow-up')
                 ->color('success')
                 ->requiresConfirmation()
-                ->modalHeading('Push to Shopify')
-                ->modalDescription('This will update the collection in Shopify. Continue?')
+                ->modalHeading(Ui::t('Push to Shopify'))
+                ->modalDescription(Ui::t('This will update the collection in Shopify. Continue?'))
                 ->action(fn () => $this->pushToShopify()),
 
             Actions\Action::make('delete_from_shopify')
-                ->label('Delete from Shopify')
+                ->label(Ui::t('Delete from Shopify'))
                 ->icon('heroicon-o-trash')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->modalHeading('Delete from Shopify')
-                ->modalDescription('This will delete the collection from Shopify but keep it locally. Continue?')
+                ->modalHeading(Ui::t('Delete from Shopify'))
+                ->modalDescription(Ui::t('This will delete the collection from Shopify but keep it locally. Continue?'))
                 ->visible(fn () => $this->record->shopify_id !== null)
                 ->action(fn () => $this->deleteFromShopify()),
 
             Actions\Action::make('delete_everywhere')
-                ->label('Delete Everywhere')
+                ->label(Ui::t('Delete Everywhere'))
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->modalHeading('Delete Collection Everywhere')
-                ->modalDescription('This will delete the collection from both Shopify AND your local database. This action cannot be undone!')
+                ->modalHeading(Ui::t('Delete Collection Everywhere'))
+                ->modalDescription(Ui::t('This will delete the collection from both Shopify AND your local database. This action cannot be undone!'))
                 ->action(fn () => $this->deleteEverywhere()),
 
             Actions\DeleteAction::make()
-                ->label('Delete Locally')
-                ->modalHeading('Delete Local Collection')
-                ->modalDescription('This will only delete the collection from your local database. The collection will remain in Shopify.'),
+                ->label(Ui::t('Delete Locally'))
+                ->modalHeading(Ui::t('Delete Local Collection'))
+                ->modalDescription(Ui::t('This will only delete the collection from your local database. The collection will remain in Shopify.')),
         ];
     }
 
@@ -105,7 +106,7 @@ class EditCollection extends EditRecord
 
         if (!$store) {
             Notification::make()
-                ->title('Store not found')
+                ->title(Ui::t('Store not found'))
                 ->danger()
                 ->send();
             return;
@@ -160,7 +161,7 @@ class EditCollection extends EditRecord
                     ->join(', ');
 
                 Notification::make()
-                    ->title('Shopify Error')
+                    ->title(Ui::t('Shopify Error'))
                     ->body($errors)
                     ->danger()
                     ->send();
@@ -174,8 +175,8 @@ class EditCollection extends EditRecord
                     if (isset($error['field']) && in_array('image', $error['field'])) {
                         $imageError = true;
                         Notification::make()
-                            ->title('Image Upload Failed')
-                            ->body('The image URL could not be uploaded to Shopify. Make sure the URL is publicly accessible.')
+                            ->title(Ui::t('Image Upload Failed'))
+                            ->body(Ui::t('The image URL could not be uploaded to Shopify. Make sure the URL is publicly accessible.'))
                             ->warning()
                             ->send();
                     }
@@ -187,15 +188,15 @@ class EditCollection extends EditRecord
 
             if (!$imageError) {
                 Notification::make()
-                    ->title('Collection Updated')
-                    ->body('Collection pushed to Shopify successfully!')
+                    ->title(Ui::t('Collection Updated'))
+                    ->body(Ui::t('Collection pushed to Shopify successfully!'))
                     ->success()
                     ->send();
             }
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Error')
+                ->title(Ui::t('Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -246,7 +247,7 @@ class EditCollection extends EditRecord
                     ->join(', ');
 
                 Notification::make()
-                    ->title('Shopify Error')
+                    ->title(Ui::t('Shopify Error'))
                     ->body($errors)
                     ->danger()
                     ->send();
@@ -259,14 +260,14 @@ class EditCollection extends EditRecord
                 $collection->update(['shopify_id' => $shopifyId]);
 
                 Notification::make()
-                    ->title('Collection Created in Shopify')
-                    ->body('Collection pushed to Shopify successfully!')
+                    ->title(Ui::t('Collection Created in Shopify'))
+                    ->body(Ui::t('Collection pushed to Shopify successfully!'))
                     ->success()
                     ->send();
             }
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Error')
+                ->title(Ui::t('Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -390,7 +391,7 @@ class EditCollection extends EditRecord
                     ->join(', ');
 
                 Notification::make()
-                    ->title('Product Sync Warning')
+                    ->title(Ui::t('Product Sync Warning'))
                     ->body($errors)
                     ->warning()
                     ->send();
@@ -418,8 +419,8 @@ class EditCollection extends EditRecord
 
         if (!$store || !$collection->shopify_id) {
             Notification::make()
-                ->title('Cannot Delete')
-                ->body('Collection is not synced to Shopify.')
+                ->title(Ui::t('Cannot Delete'))
+                ->body(Ui::t('Collection is not synced to Shopify.'))
                 ->warning()
                 ->send();
             return;
@@ -452,7 +453,7 @@ class EditCollection extends EditRecord
                     ->join(', ');
 
                 Notification::make()
-                    ->title('Shopify Error')
+                    ->title(Ui::t('Shopify Error'))
                     ->body($errors)
                     ->danger()
                     ->send();
@@ -463,14 +464,14 @@ class EditCollection extends EditRecord
             $collection->update(['shopify_id' => null]);
 
             Notification::make()
-                ->title('Deleted from Shopify')
-                ->body('Collection has been deleted from Shopify. Local copy retained.')
+                ->title(Ui::t('Deleted from Shopify'))
+                ->body(Ui::t('Collection has been deleted from Shopify. Local copy retained.'))
                 ->success()
                 ->send();
 
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Error')
+                ->title(Ui::t('Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -511,7 +512,7 @@ class EditCollection extends EditRecord
                         ->join(', ');
 
                     Notification::make()
-                        ->title('Shopify Error')
+                        ->title(Ui::t('Shopify Error'))
                         ->body($errors)
                         ->danger()
                         ->send();
@@ -519,7 +520,7 @@ class EditCollection extends EditRecord
                 }
             } catch (\Exception $e) {
                 Notification::make()
-                    ->title('Error deleting from Shopify')
+                    ->title(Ui::t('Error deleting from Shopify'))
                     ->body($e->getMessage())
                     ->danger()
                     ->send();
@@ -532,8 +533,8 @@ class EditCollection extends EditRecord
         $collection->delete();
 
         Notification::make()
-            ->title('Collection Deleted')
-            ->body('Collection has been deleted from both Shopify and local database.')
+            ->title(Ui::t('Collection Deleted'))
+            ->body(Ui::t('Collection has been deleted from both Shopify and local database.'))
             ->success()
             ->send();
 

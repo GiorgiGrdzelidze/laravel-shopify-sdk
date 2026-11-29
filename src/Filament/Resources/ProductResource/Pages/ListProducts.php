@@ -10,6 +10,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Auth\StoreRepository;
 use LaravelShopifySdk\Filament\Resources\ProductResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Filament\Widgets\ProductStatsWidget;
 use LaravelShopifySdk\Sync\SyncRunner;
 
@@ -21,11 +22,11 @@ class ListProducts extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Create Product')
+                ->label(Ui::t('Create Product'))
                 ->icon('heroicon-o-plus'),
 
             Action::make('syncProducts')
-                ->label('Sync Products')
+                ->label(Ui::t('Sync Products'))
                 ->icon('heroicon-o-cube')
                 ->color('primary')
                 ->action(function () {
@@ -41,18 +42,18 @@ class ListProducts extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Products Synced')
-                        ->body("Synced {$totalProducts} products from Shopify.")
+                        ->title(Ui::t('Products Synced'))
+                        ->body(Ui::t('Synced :count products from Shopify.', ['count' => $totalProducts]))
                         ->success()
                         ->send();
                 })
                 ->requiresConfirmation()
-                ->modalHeading('Sync Products')
-                ->modalDescription('This will sync all products and variants from Shopify.')
-                ->modalSubmitActionLabel('Start Sync'),
+                ->modalHeading(Ui::t('Sync Products'))
+                ->modalDescription(Ui::t('This will sync all products and variants from Shopify.'))
+                ->modalSubmitActionLabel(Ui::t('Start Sync')),
 
             Action::make('syncInventory')
-                ->label('Sync Inventory')
+                ->label(Ui::t('Sync Inventory'))
                 ->icon('heroicon-o-archive-box')
                 ->color('success')
                 ->action(function () {
@@ -68,18 +69,18 @@ class ListProducts extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Inventory Synced')
-                        ->body("Synced {$totalLevels} inventory levels from Shopify.")
+                        ->title(Ui::t('Inventory Synced'))
+                        ->body(Ui::t('Synced :count inventory levels from Shopify.', ['count' => $totalLevels]))
                         ->success()
                         ->send();
                 })
                 ->requiresConfirmation()
-                ->modalHeading('Sync Inventory')
-                ->modalDescription('This will sync inventory levels for all locations.')
-                ->modalSubmitActionLabel('Start Sync'),
+                ->modalHeading(Ui::t('Sync Inventory'))
+                ->modalDescription(Ui::t('This will sync inventory levels for all locations.'))
+                ->modalSubmitActionLabel(Ui::t('Start Sync')),
 
             Action::make('syncAll')
-                ->label('Sync All')
+                ->label(Ui::t('Sync All'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('gray')
                 ->action(function () {
@@ -99,15 +100,15 @@ class ListProducts extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Full Sync Complete')
-                        ->body("Synced {$totalProducts} products and {$totalLevels} inventory levels.")
+                        ->title(Ui::t('Full Sync Complete'))
+                        ->body(Ui::t('Synced :products products and :levels inventory levels.', ['products' => $totalProducts, 'levels' => $totalLevels]))
                         ->success()
                         ->send();
                 })
                 ->requiresConfirmation()
-                ->modalHeading('Sync Products & Inventory')
-                ->modalDescription('This will sync all products and inventory from Shopify. This may take several minutes.')
-                ->modalSubmitActionLabel('Start Full Sync'),
+                ->modalHeading(Ui::t('Sync Products & Inventory'))
+                ->modalDescription(Ui::t('This will sync all products and inventory from Shopify. This may take several minutes.'))
+                ->modalSubmitActionLabel(Ui::t('Start Full Sync')),
         ];
     }
 

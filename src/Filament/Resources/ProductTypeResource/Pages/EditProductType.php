@@ -10,6 +10,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use LaravelShopifySdk\Clients\GraphQLClient;
 use LaravelShopifySdk\Filament\Resources\ProductTypeResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Product;
 use LaravelShopifySdk\Models\Core\ProductType;
 use LaravelShopifySdk\Services\ProductTypeService;
@@ -30,12 +31,12 @@ class EditProductType extends EditRecord
     {
         return [
             Actions\Action::make('assign_to_products')
-                ->label('Assign to Products')
+                ->label(Ui::t('Assign to Products'))
                 ->icon('heroicon-o-plus-circle')
                 ->color('info')
                 ->form([
                     Select::make('product_ids')
-                        ->label('Select Products')
+                        ->label(Ui::t('Select Products'))
                         ->options(fn () => Product::where('store_id', $this->record->store_id)
                             ->whereNotNull('shopify_id')
                             ->where('shopify_id', 'not like', 'local_%')
@@ -44,7 +45,7 @@ class EditProductType extends EditRecord
                         ->searchable()
                         ->preload()
                         ->required()
-                        ->helperText('Select products to set this type on'),
+                        ->helperText(Ui::t('Select products to set this type on')),
                 ])
                 ->action(function (array $data) {
                     try {
@@ -61,38 +62,38 @@ class EditProductType extends EditRecord
                         $this->record->updateProductsCount();
 
                         Notification::make()
-                            ->title('Type Assigned')
-                            ->body("Set type on {$count} product(s) on Shopify.")
+                            ->title(Ui::t('Type Assigned'))
+                            ->body(Ui::t('Set type on :count product(s) on Shopify.', ['count' => $count]))
                             ->success()
                             ->send();
                     } catch (\Exception $e) {
                         Notification::make()
-                            ->title('Assignment Failed')
+                            ->title(Ui::t('Assignment Failed'))
                             ->body($e->getMessage())
                             ->danger()
                             ->send();
                     }
                 }),
             Actions\Action::make('push_to_shopify')
-                ->label('Rename on Shopify')
+                ->label(Ui::t('Rename on Shopify'))
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('success')
                 ->requiresConfirmation()
-                ->modalHeading('Rename Type on Shopify')
-                ->modalDescription('This will rename this type on all products that have it. Use this after changing the type name.')
+                ->modalHeading(Ui::t('Rename Type on Shopify'))
+                ->modalDescription(Ui::t('This will rename this type on all products that have it. Use this after changing the type name.'))
                 ->action(function () {
                     try {
                         $service = new ProductTypeService(new GraphQLClient());
                         $count = $service->pushToShopify($this->record, $this->originalName);
 
                         Notification::make()
-                            ->title('Type Renamed')
-                            ->body("Updated {$count} product(s) on Shopify.")
+                            ->title(Ui::t('Type Renamed'))
+                            ->body(Ui::t('Updated :count product(s) on Shopify.', ['count' => $count]))
                             ->success()
                             ->send();
                     } catch (\Exception $e) {
                         Notification::make()
-                            ->title('Rename Failed')
+                            ->title(Ui::t('Rename Failed'))
                             ->body($e->getMessage())
                             ->danger()
                             ->send();

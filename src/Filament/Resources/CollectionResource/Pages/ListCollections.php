@@ -7,6 +7,7 @@ namespace LaravelShopifySdk\Filament\Resources\CollectionResource\Pages;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Filament\Resources\CollectionResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Sync\CollectionSyncer;
 use Filament\Notifications\Notification;
 
@@ -20,12 +21,12 @@ class ListCollections extends ListRecords
             Actions\CreateAction::make(),
 
             Actions\Action::make('sync_collections')
-                ->label('Sync Collections')
+                ->label(Ui::t('Sync Collections'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading('Sync Collections')
-                ->modalDescription('This will sync all collections from Shopify. Continue?')
+                ->modalHeading(Ui::t('Sync Collections'))
+                ->modalDescription(Ui::t('This will sync all collections from Shopify. Continue?'))
                 ->action(function () {
                     $syncer = app(CollectionSyncer::class);
                     $stores = \LaravelShopifySdk\Models\Core\Store::where('status', 'active')->get();
@@ -37,8 +38,8 @@ class ListCollections extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Collections Synced')
-                        ->body("Synced {$totalCollections} collections from Shopify.")
+                        ->title(Ui::t('Collections Synced'))
+                        ->body(Ui::t('Synced :count collections from Shopify.', ['count' => $totalCollections]))
                         ->success()
                         ->send();
 

@@ -24,6 +24,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use LaravelShopifySdk\Clients\GraphQLClient;
 use LaravelShopifySdk\Filament\Resources\ProductResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Product;
 use LaravelShopifySdk\Services\ProductService;
 
@@ -35,13 +36,13 @@ class EditProduct extends EditRecord
     {
         return [
             Actions\Action::make('pull_from_shopify')
-                ->label('Pull from Shopify')
+                ->label(Ui::t('Pull from Shopify'))
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('info')
                 ->requiresConfirmation()
-                ->modalHeading('Pull from Shopify')
-                ->modalDescription('This will overwrite local data with the latest data from Shopify. Any unsaved changes will be lost.')
-                ->modalSubmitActionLabel('Yes, Pull Latest')
+                ->modalHeading(Ui::t('Pull from Shopify'))
+                ->modalDescription(Ui::t('This will overwrite local data with the latest data from Shopify. Any unsaved changes will be lost.'))
+                ->modalSubmitActionLabel(Ui::t('Yes, Pull Latest'))
                 ->visible(fn () => !str_starts_with($this->record->shopify_id, 'local_'))
                 ->action(function () {
                     try {
@@ -49,15 +50,15 @@ class EditProduct extends EditRecord
                         $service->fetch($this->record);
 
                         Notification::make()
-                            ->title('Product Synced')
-                            ->body('Product data has been updated from Shopify.')
+                            ->title(Ui::t('Product Synced'))
+                            ->body(Ui::t('Product data has been updated from Shopify.'))
                             ->success()
                             ->send();
 
                         $this->redirect($this->getResource()::getUrl('edit', ['record' => $this->record]));
                     } catch (\Exception $e) {
                         Notification::make()
-                            ->title('Sync Failed')
+                            ->title(Ui::t('Sync Failed'))
                             ->body($e->getMessage())
                             ->danger()
                             ->send();
@@ -73,50 +74,50 @@ class EditProduct extends EditRecord
         return $form
             ->components([
                 // Basic Information
-                Section::make('Basic Information')
+                Section::make(Ui::t('Basic Information'))
                     ->icon('heroicon-o-cube')
                     ->schema([
                         TextInput::make('title')
-                            ->label('Product Title')
+                            ->label(Ui::t('Product Title'))
                             ->required()
                             ->maxLength(255)
                             ->columnSpanFull(),
 
                         TextInput::make('handle')
-                            ->label('URL Handle')
+                            ->label(Ui::t('URL Handle'))
                             ->maxLength(255)
                             ->columnSpan(1),
 
                         Select::make('status')
-                            ->label('Status')
+                            ->label(Ui::t('Status'))
                             ->options([
-                                'DRAFT' => 'Draft',
-                                'ACTIVE' => 'Active',
-                                'ARCHIVED' => 'Archived',
+                                'DRAFT' => Ui::t('Draft'),
+                                'ACTIVE' => Ui::t('Active'),
+                                'ARCHIVED' => Ui::t('Archived'),
                             ])
                             ->required()
                             ->native(false)
                             ->columnSpan(1),
 
                         TextInput::make('vendor')
-                            ->label('Vendor')
+                            ->label(Ui::t('Vendor'))
                             ->maxLength(255)
                             ->columnSpan(1),
 
                         TextInput::make('product_type')
-                            ->label('Product Type')
+                            ->label(Ui::t('Product Type'))
                             ->maxLength(255)
                             ->columnSpan(1),
 
                         TagsInput::make('tags')
-                            ->label('Tags')
-                            ->placeholder('Add tags...')
+                            ->label(Ui::t('Tags'))
+                            ->placeholder(Ui::t('Add tags...'))
                             ->separator(',')
                             ->splitKeys(['Tab', ','])
                             ->columnSpanFull(),
 
                         RichEditor::make('description_html')
-                            ->label('Description')
+                            ->label(Ui::t('Description'))
                             ->toolbarButtons([
                                 'bold',
                                 'italic',
@@ -136,17 +137,18 @@ class EditProduct extends EditRecord
                     ->columnSpanFull(),
 
                 // Current Images
-                Section::make('Current Images')
+                Section::make(Ui::t('Current Images'))
                     ->icon('heroicon-o-photo')
-                    ->description('Click on images to mark them for removal.')
+                    ->description(Ui::t('Click on images to mark them for removal.'))
                     ->schema([
                         Placeholder::make('images_with_checkboxes')
-                            ->label('')
+                            ->label(Ui::t('Current Images'))
+                            ->hiddenLabel()
                             ->content(function (?Product $record) {
-                                if (!$record) return 'No images';
+                                if (!$record) return Ui::t('No images');
                                 $images = $record->payload['images']['edges'] ?? [];
                                 if (empty($images)) {
-                                    return new \Illuminate\Support\HtmlString('<p style="color: #9ca3af;">No images uploaded yet.</p>');
+                                    return new \Illuminate\Support\HtmlString('<p style="color: #9ca3af;">' . e(Ui::t('No images uploaded yet.')) . '</p>');
                                 }
 
                                 $formId = 'image-removal-' . $record->id;
@@ -165,7 +167,7 @@ class EditProduct extends EditRecord
                                 foreach ($images as $index => $edge) {
                                     $image = $edge['node'];
                                     $url = $image['url'] ?? '';
-                                    $alt = htmlspecialchars($image['altText'] ?? 'Image ' . ($index + 1));
+                                    $alt = htmlspecialchars($image['altText'] ?? Ui::t('Image :number', ['number' => $index + 1]));
                                     $id = htmlspecialchars($image['id'] ?? '');
                                     $cardId = 'card-' . $index . '-' . $record->id;
 
@@ -179,7 +181,7 @@ class EditProduct extends EditRecord
                                 }
 
                                 $html .= '</div>
-                                <p style="font-size: 12px; color: #dc2626; margin-top: 12px;">⚠️ Checked images will be deleted from Shopify when you click "Push Changes".</p>
+                                <p style="font-size: 12px; color: #dc2626; margin-top: 12px;">⚠️ ' . e(Ui::t('Checked images will be deleted from Shopify when you click "Push Changes".')) . '</p>
                                 <script>
                                     function updateHiddenField() {
                                         const checkboxes = document.querySelectorAll(\'input[name="images_to_remove_hidden[]"]:checked\');
@@ -200,13 +202,13 @@ class EditProduct extends EditRecord
 
                         FormActions::make([
                             FormAction::make('remove_selected_images')
-                                ->label('Remove Selected Images')
+                                ->label(Ui::t('Remove Selected Images'))
                                 ->icon('heroicon-o-trash')
                                 ->color('danger')
                                 ->requiresConfirmation()
-                                ->modalHeading('Remove Selected Images')
-                                ->modalDescription('Are you sure you want to permanently delete the selected images from Shopify? This action cannot be undone.')
-                                ->modalSubmitActionLabel('Yes, Remove Images')
+                                ->modalHeading(Ui::t('Remove Selected Images'))
+                                ->modalDescription(Ui::t('Are you sure you want to permanently delete the selected images from Shopify? This action cannot be undone.'))
+                                ->modalSubmitActionLabel(Ui::t('Yes, Remove Images'))
                                 ->action(function ($get, $set, $record) {
                                     $imagesToRemove = $get('images_to_remove');
                                     if (is_string($imagesToRemove)) {
@@ -217,8 +219,8 @@ class EditProduct extends EditRecord
 
                                     if (empty($imageIds)) {
                                         Notification::make()
-                                            ->title('No Images Selected')
-                                            ->body('Please select at least one image to remove.')
+                                            ->title(Ui::t('No Images Selected'))
+                                            ->body(Ui::t('Please select at least one image to remove.'))
                                             ->warning()
                                             ->send();
                                         return;
@@ -244,8 +246,8 @@ class EditProduct extends EditRecord
                                         $set('images_to_remove', '[]');
 
                                         Notification::make()
-                                            ->title('Images Removed')
-                                            ->body("Successfully removed {$removedCount} image(s) from Shopify.")
+                                            ->title(Ui::t('Images Removed'))
+                                            ->body(Ui::t('Successfully removed :count image(s) from Shopify.', ['count' => $removedCount]))
                                             ->success()
                                             ->send();
 
@@ -253,7 +255,7 @@ class EditProduct extends EditRecord
                                         redirect(request()->header('Referer'));
                                     } catch (\Exception $e) {
                                         Notification::make()
-                                            ->title('Error')
+                                            ->title(Ui::t('Error'))
                                             ->body($e->getMessage())
                                             ->danger()
                                             ->send();
@@ -266,12 +268,12 @@ class EditProduct extends EditRecord
                     ->columnSpanFull(),
 
                 // Add New Images
-                Section::make('Add New Images')
+                Section::make(Ui::t('Add New Images'))
                     ->icon('heroicon-o-plus-circle')
-                    ->description('Upload new images or add via URL.')
+                    ->description(Ui::t('Upload new images or add via URL.'))
                     ->schema([
                         FileUpload::make('new_uploaded_images')
-                            ->label('Upload Images')
+                            ->label(Ui::t('Upload Images'))
                             ->image()
                             ->multiple()
                             ->maxFiles(10)
@@ -285,22 +287,22 @@ class EditProduct extends EditRecord
                             ->columnSpanFull(),
 
                         Repeater::make('new_image_urls')
-                            ->label('Or Add Image URLs')
+                            ->label(Ui::t('Or Add Image URLs'))
                             ->schema([
                                 TextInput::make('url')
-                                    ->label('Image URL')
+                                    ->label(Ui::t('Image URL'))
                                     ->url()
                                     ->required()
                                     ->placeholder('https://example.com/image.jpg')
                                     ->columnSpan(2),
                                 TextInput::make('alt')
-                                    ->label('Alt Text')
+                                    ->label(Ui::t('Alt Text'))
                                     ->maxLength(255)
-                                    ->placeholder('Describe the image')
+                                    ->placeholder(Ui::t('Describe the image'))
                                     ->columnSpan(1),
                             ])
                             ->columns(3)
-                            ->addActionLabel('Add Image URL')
+                            ->addActionLabel(Ui::t('Add Image URL'))
                             ->reorderable()
                             ->defaultItems(0)
                             ->columnSpanFull(),
@@ -309,17 +311,17 @@ class EditProduct extends EditRecord
                     ->columnSpanFull(),
 
                 // SEO
-                Section::make('Search Engine Optimization')
+                Section::make(Ui::t('Search Engine Optimization'))
                     ->icon('heroicon-o-magnifying-glass')
-                    ->description('Customize how this product appears in search results')
+                    ->description(Ui::t('Customize how this product appears in search results'))
                     ->schema([
                         TextInput::make('seo_title')
-                            ->label('Page Title')
+                            ->label(Ui::t('Page Title'))
                             ->maxLength(70)
                             ->columnSpanFull(),
 
                         Textarea::make('seo_description')
-                            ->label('Meta Description')
+                            ->label(Ui::t('Meta Description'))
                             ->rows(3)
                             ->maxLength(160)
                             ->columnSpanFull(),
@@ -431,8 +433,8 @@ class EditProduct extends EditRecord
 
             if ($hasChanges) {
                 Notification::make()
-                    ->title('Changes Saved Locally')
-                    ->body('Use "Push Changes" action to sync images with Shopify.')
+                    ->title(Ui::t('Changes Saved Locally'))
+                    ->body(Ui::t('Use "Push Changes" action to sync images with Shopify.'))
                     ->info()
                     ->send();
             }

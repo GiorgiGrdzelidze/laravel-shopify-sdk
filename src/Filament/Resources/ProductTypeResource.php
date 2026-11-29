@@ -19,6 +19,7 @@ use Filament\Tables\Table;
 use LaravelShopifySdk\Filament\NavigationGroup;
 use LaravelShopifySdk\Filament\NavigationIcon;
 use LaravelShopifySdk\Filament\Resources\ProductTypeResource\Pages;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Filament\Traits\HasShopifyPermissions;
 use LaravelShopifySdk\Models\Core\ProductType;
 use LaravelShopifySdk\Models\Core\Store;
@@ -54,12 +55,12 @@ class ProductTypeResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Product Type Details')
-                    ->description('Manage product type information')
+                Section::make(Ui::t('Product Type Details'))
+                    ->description(Ui::t('Manage product type information'))
                     ->icon('heroicon-o-tag')
                     ->schema([
                         Select::make('store_id')
-                            ->label('Store')
+                            ->label(Ui::t('Store'))
                             ->relationship('store', 'shop_domain')
                             ->required()
                             ->searchable()
@@ -68,19 +69,19 @@ class ProductTypeResource extends Resource
                             ->visible(fn () => Store::count() > 1)
                             ->columnSpanFull(),
                         TextInput::make('name')
-                            ->label('Type Name')
+                            ->label(Ui::t('Type Name'))
                             ->required()
                             ->maxLength(255)
                             ->prefixIcon('heroicon-o-tag')
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         TextInput::make('slug')
-                            ->label('Slug')
+                            ->label(Ui::t('Slug'))
                             ->maxLength(255)
                             ->prefixIcon('heroicon-o-link')
-                            ->helperText('Auto-generated from name if left empty')
+                            ->helperText(Ui::t('Auto-generated from name if left empty'))
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         Textarea::make('description')
-                            ->label('Description')
+                            ->label(Ui::t('Description'))
                             ->rows(3)
                             ->columnSpanFull(),
                     ])
@@ -94,35 +95,40 @@ class ProductTypeResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Type Name')
+                    ->label(Ui::t('Type Name'))
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
                     ->icon('heroicon-o-tag'),
                 Tables\Columns\TextColumn::make('store.shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->sortable()
                     ->toggleable()
                     ->visible(fn () => Store::count() > 1),
                 Tables\Columns\TextColumn::make('slug')
+                    ->label(Ui::t('Slug'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->sortable()
                     ->toggleable()
                     ->color('gray'),
                 Tables\Columns\TextColumn::make('products_count')
-                    ->label('Products')
+                    ->label(Ui::t('Products'))
                     ->badge()
                     ->color('info')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label(Ui::t('Created at'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('store_id')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->relationship('store', 'shop_domain')
                     ->visible(fn () => Store::count() > 1),
             ])

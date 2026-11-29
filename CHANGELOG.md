@@ -4,6 +4,25 @@ All notable changes to `laravel-shopify-sdk` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-11-29
+
+### Added
+- **Every text of the panel is translatable**: labels, column headings, filters, buttons, confirmation windows and notifications of all resources and pages are read from `resources/lang/{locale}/ui.php`, keyed by their English wording. Georgian and Russian are complete (681 texts each). English is the wording in the code itself, and a language without a file reads English whatever the app's fallback language is. `LaravelShopifySdk\Filament\Support\Ui::t()` is the reader.
+- **Lists on a phone**: below the `md` width each list keeps its main columns and hides the secondary ones. A customer without a name is listed by the email or the phone.
+
+### Changed
+- Column and field labels that Filament generated from attribute names are now named in the language files.
+- The log list finds a row by the word its badge shows as well as by the stored code.
+- README rewritten against the code: one quick start, a table of the environment variables, a worked example of several stores in one app, the commands and their options, and the panel's pages; statements the code no longer backed are gone.
+- Order fulfillment statuses as Shopify names them (`PARTIALLY_FULFILLED`, `IN_PROGRESS`, `ON_HOLD` and the rest), the financial status `EXPIRED` and three more shipment statuses have names of their own.
+
+### Fixed
+- Sync Health widget: the Records column showed dashes instead of what the sync counted, and a sync that ended with errors broke the widget.
+- The SEO title and description counters counted bytes, so a Georgian or Russian text read three or two times its length.
+
+### Upgrading
+Nothing to change. The package's own `ui.php` is read without publishing anything; an app that wants other wording puts its lines in `lang/vendor/shopify/{locale}/ui.php`.
+
 ## [2.3.0] - 2026-11-29
 
 ### Added
@@ -146,6 +165,7 @@ No schema change: new fields land in the existing `payload` JSON columns. Valida
 
 First release: OAuth and token modes, GraphQL client with cursor pagination, rate limiting and retries, HMAC-verified webhooks, encrypted token storage, sync runner, Filament v5 resources and widgets, and English, Georgian and Russian translations.
 
+[2.4.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.0.0...v2.1.0

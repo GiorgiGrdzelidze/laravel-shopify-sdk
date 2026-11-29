@@ -7,6 +7,7 @@ namespace LaravelShopifySdk\Filament\Widgets;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Helpers\CurrencyHelper;
 use LaravelShopifySdk\Models\Core\Store;
 
@@ -49,36 +50,36 @@ class StoreOverviewWidget extends BaseWidget
         $currency = $store->currency ?? 'USD';
 
         return [
-            Stat::make('Products', number_format($totalProducts))
-                ->description($activeProducts . ' active')
+            Stat::make(Ui::t('Products'), number_format($totalProducts))
+                ->description(Ui::t(':count active', ['count' => $activeProducts]))
                 ->descriptionIcon('heroicon-m-cube')
                 ->color('info')
                 ->chart($this->getProductsChart($store)),
 
-            Stat::make('Variants', number_format($totalVariants))
-                ->description('Product variants')
+            Stat::make(Ui::t('Variants'), number_format($totalVariants))
+                ->description(Ui::t('Product variants'))
                 ->descriptionIcon('heroicon-m-squares-2x2')
                 ->color('primary'),
 
-            Stat::make('Orders', number_format($totalOrders))
-                ->description($ordersThisMonth . ' this month')
+            Stat::make(Ui::t('Orders'), number_format($totalOrders))
+                ->description(Ui::t(':count this month', ['count' => $ordersThisMonth]))
                 ->descriptionIcon('heroicon-m-shopping-cart')
                 ->color('warning')
                 ->chart($this->getOrdersChart($store)),
 
-            Stat::make('Revenue', CurrencyHelper::format($totalRevenue, $currency))
-                ->description(CurrencyHelper::format($revenueThisMonth, $currency) . ' this month')
+            Stat::make(Ui::t('Revenue'), CurrencyHelper::format($totalRevenue, $currency))
+                ->description(Ui::t(':amount this month', ['amount' => CurrencyHelper::format($revenueThisMonth, $currency)]))
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success')
                 ->chart($this->getRevenueChart($store)),
 
-            Stat::make('Customers', number_format($totalCustomers))
-                ->description('Total customers')
+            Stat::make(Ui::t('Customers'), number_format($totalCustomers))
+                ->description(Ui::t('Total customers'))
                 ->descriptionIcon('heroicon-m-users')
                 ->color('gray'),
 
-            Stat::make('Locations', number_format($totalLocations))
-                ->description('Inventory locations')
+            Stat::make(Ui::t('Locations'), number_format($totalLocations))
+                ->description(Ui::t('Inventory locations'))
                 ->descriptionIcon('heroicon-m-map-pin')
                 ->color('danger'),
         ];

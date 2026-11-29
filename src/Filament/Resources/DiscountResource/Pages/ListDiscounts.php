@@ -8,6 +8,7 @@ use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use LaravelShopifySdk\Filament\Resources\DiscountResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Sync\DiscountSyncer;
 
@@ -21,12 +22,12 @@ class ListDiscounts extends ListRecords
             Actions\CreateAction::make(),
 
             Actions\Action::make('sync_discounts')
-                ->label('Sync Discounts')
+                ->label(Ui::t('Sync Discounts'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->modalHeading('Sync Discounts')
-                ->modalDescription('This will sync all discounts from Shopify. Continue?')
+                ->modalHeading(Ui::t('Sync Discounts'))
+                ->modalDescription(Ui::t('This will sync all discounts from Shopify. Continue?'))
                 ->action(function () {
                     $syncer = app(DiscountSyncer::class);
                     $stores = Store::where('status', 'active')->get();
@@ -38,8 +39,8 @@ class ListDiscounts extends ListRecords
                     }
 
                     Notification::make()
-                        ->title('Discounts Synced')
-                        ->body("Synced {$totalDiscounts} discounts from Shopify.")
+                        ->title(Ui::t('Discounts Synced'))
+                        ->body(Ui::t('Synced :count discounts from Shopify.', ['count' => $totalDiscounts]))
                         ->success()
                         ->send();
 

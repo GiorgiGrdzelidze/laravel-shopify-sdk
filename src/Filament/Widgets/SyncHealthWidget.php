@@ -9,13 +9,12 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Models\Sync\SyncRun;
 
 class SyncHealthWidget extends BaseWidget
 {
-    protected static ?string $heading = 'Sync Health';
-
     protected static ?int $sort = 2;
 
     protected int|string|array $columnSpan = 'full';
@@ -25,6 +24,7 @@ class SyncHealthWidget extends BaseWidget
     public function table(Table $table): Table
     {
         return $table
+            ->heading(Ui::t('Sync Health'))
             ->query(
                 SyncRun::query()
                     ->select('shopify_sync_runs.*')
@@ -38,13 +38,24 @@ class SyncHealthWidget extends BaseWidget
             )
             ->columns([
                 Tables\Columns\TextColumn::make('store.shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('entity')
-                    ->label('Entity')
+                    ->label(Ui::t('Entity'))
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => ucfirst($state))
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'products' => Ui::t('Products'),
+                        'orders' => Ui::t('Orders'),
+                        'customers' => Ui::t('Customers'),
+                        'inventory' => Ui::t('Inventory'),
+                        'collections' => Ui::t('Collections'),
+                        'draft_orders' => Ui::t('Draft Orders'),
+                        'discounts' => Ui::t('Discounts'),
+                        'metafields' => Ui::t('Metafields'),
+                        'fulfillments' => Ui::t('Fulfillments'),
+                        default => ucfirst($state),
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'products' => 'info',
                         'orders' => 'warning',
@@ -53,60 +64,92 @@ class SyncHealthWidget extends BaseWidget
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('status')
-                    ->label('Status')
+                    ->label(Ui::t('Status'))
                     ->badge()
-                    ->formatStateUsing(fn (?string $state): string => ucfirst($state ?? 'completed'))
+                    ->formatStateUsing(fn (?string $state): string => match ($state ?? 'completed') {
+                        'completed' => Ui::t('Completed'),
+                        'running' => Ui::t('Running'),
+                        'failed' => Ui::t('Failed'),
+                        default => ucfirst($state),
+                    })
                     ->color(fn (?string $state): string => match ($state) {
                         'running' => 'warning',
                         'failed' => 'danger',
                         default => 'success',
                     }),
                 Tables\Columns\TextColumn::make('counts')
-                    ->label('Records')
-                    ->formatStateUsing(function ($state) {
-                        if (empty($state) || !is_array($state)) {
+                    ->label(Ui::t('Records'))
+                    ->state(function (SyncRun $record): string {
+                        $counts = $record->counts;
+
+                        if (empty($counts) || ! is_array($counts)) {
                             return '—';
                         }
-                        return collect($state)
-                            ->map(fn ($count, $key) => "{$count} " . str($key)->singular()->when($count !== 1, fn ($s) => $s->plural()))
+
+                        return collect($counts)
+                            ->map(fn ($count, $key) => self::countLabel((string) $key, $count))
                             ->join(', ');
                     }),
                 Tables\Columns\TextColumn::make('duration_ms')
-                    ->label('Duration')
+                    ->label(Ui::t('Duration'))
                     ->formatStateUsing(function ($state) {
                         if (empty($state)) {
                             return '—';
                         }
                         if ($state < 1000) {
-                            return "{$state}ms";
+                            return $state . Ui::t('ms');
                         }
                         $seconds = round($state / 1000, 1);
                         if ($seconds < 60) {
-                            return "{$seconds}s";
+                            return $seconds . Ui::t('s');
                         }
                         $minutes = round($seconds / 60, 1);
-                        return "{$minutes}m";
+                        return $minutes . Ui::t('m');
                     })
                     ->alignEnd(),
                 Tables\Columns\TextColumn::make('errors')
-                    ->label('Errors')
-                    ->formatStateUsing(function ($state) {
-                        if (empty($state)) {
-                            return '✓';
-                        }
-                        $errors = is_array($state) ? $state : json_decode($state, true);
-                        return count($errors) . ' error(s)';
-                    })
-                    ->color(fn ($state) => empty($state) ? 'success' : 'danger')
+                    ->label(Ui::t('Errors'))
+                    ->state(fn (SyncRun $record): string => self::errorCount($record) === 0
+                        ? '✓'
+                        : Ui::t(':count error(s)', ['count' => self::errorCount($record)]))
+                    ->color(fn (SyncRun $record): string => self::errorCount($record) === 0 ? 'success' : 'danger')
                     ->badge(),
                 Tables\Columns\TextColumn::make('finished_at')
-                    ->label('Last Sync')
+                    ->label(Ui::t('Last Sync'))
                     ->dateTime()
                     ->sortable()
                     ->description(fn (SyncRun $record) => $record->finished_at?->diffForHumans()),
             ])
             ->defaultSort('finished_at', 'desc')
             ->paginated(false);
+    }
+
+    protected static function countLabel(string $key, mixed $count): string
+    {
+        $one = $count === 1;
+        $replace = ['count' => $count];
+
+        return match ($key) {
+            'products' => $one ? Ui::t(':count product', $replace) : Ui::t(':count products', $replace),
+            'variants' => $one ? Ui::t(':count variant', $replace) : Ui::t(':count variants', $replace),
+            'orders' => $one ? Ui::t(':count order', $replace) : Ui::t(':count orders', $replace),
+            'line_items' => $one ? Ui::t(':count line item', $replace) : Ui::t(':count line items', $replace),
+            'customers' => $one ? Ui::t(':count customer', $replace) : Ui::t(':count customers', $replace),
+            'locations' => $one ? Ui::t(':count location', $replace) : Ui::t(':count locations', $replace),
+            'inventory_levels' => $one ? Ui::t(':count inventory level', $replace) : Ui::t(':count inventory levels', $replace),
+            'total' => Ui::t(':count total', $replace),
+            'created' => Ui::t(':count created', $replace),
+            'updated' => Ui::t(':count updated', $replace),
+            'codes' => Ui::t(':count codes', $replace),
+            default => "{$count} " . str($key)->singular()->when(! $one, fn ($s) => $s->plural()),
+        };
+    }
+
+    protected static function errorCount(SyncRun $record): int
+    {
+        $errors = $record->errors;
+
+        return is_array($errors) ? count($errors) : (int) filled($errors);
     }
 
     public static function canView(): bool

@@ -17,616 +17,319 @@
 <p align="center">
   <a href="#-quick-start">Quick Start</a> •
   <a href="#-features">Features</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-filament-v5-integration">Filament</a> •
+  <a href="#-several-stores-in-one-app">Several Stores</a> •
+  <a href="#-filament-admin-panel-optional">Filament</a> •
   <a href="#-changelog">Changelog</a>
 </p>
 
 ---
 
-**🔐 OAuth** · **🪝 Webhooks** · **⚡ GraphQL & REST** · **🔄 Data Sync** · **🏪 Multi-Store** · **🎛️ Filament v5**
+**🔐 OAuth** · **🪝 Webhooks** · **⚡ GraphQL & REST** · **🔄 Data Sync** · **🏪 Multi-Store** · **🎛️ Filament v5** · **🌍 en / ka / ru**
 
 </div>
 
 ---
 
-## 📦 Package Identity
+A Laravel package that connects an application to the Shopify Admin API: it installs stores, keeps a local mirror of their products, orders, customers and stock, receives webhooks, and, if you want it, adds a complete Filament v5 admin panel on top.
 
-| Property | Value |
-|----------|-------|
-| **Composer Name** | `giorgigrdzelidze/laravel-shopify-sdk` |
-| **PHP Namespace** | `LaravelShopifySdk\` |
-| **Shopify API** | `2026-01` |
-| **GitHub** | https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk |
+> **Used in production.** The package runs the Shopify side of a retail back office: one Laravel app that keeps two Shopify stores (a main store and a second storefront) supplied with products, prices, stock and orders every day. The [several-stores setup](#-several-stores-in-one-app) described below is the one that app runs on.
 
----
+| | |
+|---|---|
+| **Composer name** | `giorgigrdzelidze/laravel-shopify-sdk` |
+| **PHP namespace** | `LaravelShopifySdk\` |
+| **Shopify API** | `2026-04` by default (`SHOPIFY_API_VERSION`) |
+| **Releases** | [CHANGELOG.md](CHANGELOG.md) · [GitHub releases](https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/releases) |
 
-## ⬆️ Upgrading from v1.x to v2.0
+## 📋 Contents
 
-v2.0 is the first conflict-safe release for apps that already have their own
-`/admin/orders`, `/admin/products`, `/admin/customers` etc. Highlights:
-
-- **Slug prefix** — SDK resources now live at `/admin/shopify/orders`,
-  `/admin/shopify/products`, etc. by default. Set
-  `'slug_prefix' => null` in `config/shopify.php` to keep v1 URLs.
-- **Translation-driven labels** — nav and model labels read from the package's
-  `shopify` lang files (`en/ka/ru` shipped). Republish if you customised them:
-  `php artisan vendor:publish --tag=shopify-translations`.
-- **Config-driven toggles** — every resource, page and widget has a master
-  switch in `config/shopify.php` → `filament.resources/pages/widgets`. User /
-  Role / Permission default to `false` (most apps have their own RBAC).
-- **`ShopifyPanel::registerOn()` helper** — replaces ~40 lines of manual
-  resource/widget registration in your `AdminPanelProvider` with one line.
-- **No method-level navigation overrides** — DraftOrder / Fulfillment /
-  Discount / Metafield now respect the `$navigationGroup` static property
-  again (fixed in v1.7.1, baseline for v2.0).
-
-### Quick upgrade
-
-```bash
-composer require giorgigrdzelidze/laravel-shopify-sdk:^2.0
-php artisan vendor:publish --tag=shopify-config --force
-```
-
-Then in your `AdminPanelProvider::panel()`:
-
-```php
-use LaravelShopifySdk\Filament\ShopifyPanel;
-
-return ShopifyPanel::registerOn($panel /* ...your existing config... */);
-```
-
-### Keeping v1 URLs (no slug prefix)
-
-```php
-// config/shopify.php
-'filament' => [
-    'enabled' => true,
-    'slug_prefix' => null,
-],
-```
+- [Features](#-features)
+- [Requirements](#-requirements)
+- [Quick Start](#-quick-start)
+- [Configuration](#-configuration)
+- [Several stores in one app](#-several-stores-in-one-app)
+- [Usage](#-usage)
+  - [OAuth installation](#oauth-installation) · [API calls](#api-calls) · [Webhooks](#webhooks) · [Syncing data](#syncing-data) · [Models](#models) · [Events](#events)
+- [Artisan commands](#-artisan-commands)
+- [Filament admin panel](#-filament-admin-panel-optional)
+- [Rate limiting](#-rate-limiting) · [API versioning](#-api-versioning)
+- [Upgrading](#-upgrading)
+- [Testing](#-testing) · [Security](#-security) · [Troubleshooting](#-troubleshooting)
+- [Changelog](#-changelog)
 
 ---
 
 ## ✨ Features
 
-<br>
+**Authentication**
+- OAuth authorization code grant, for apps that merchants install.
+- Client credentials grant, for apps created in the Shopify Dev Dashboard (2026+).
+- Access tokens encrypted at rest.
 
-> ### 🔐 Authentication
->
-> **OAuth Authorization Code Grant** — Standard Shopify OAuth flow for public/custom apps  
-> **Client Credentials Grant (2026+)** — Server-to-server auth for modern Shopify apps  
-> **Secure Token Encryption** — Encrypted access tokens with automatic refresh
+**API clients**
+- GraphQL (recommended) and REST clients with cursor pagination helpers.
+- Rate limiting that follows Shopify's own limits, retries with exponential backoff.
 
-<br>
+**Local mirror of Shopify data**
 
-> ### ⚡ API Clients
->
-> **GraphQL API** — Recommended for optimal performance and flexibility  
-> **REST API** — Full support for legacy endpoints  
-> **Rate Limiting** — Intelligent throttling respects Shopify limits  
-> **Retry Logic** — Exponential backoff for transient failures
+| Pulled from Shopify | Written back to Shopify from the panel |
+|---|---|
+| Products and variants | create, update, delete, images, stock per variant |
+| Product types, product tags | assign to products, rename |
+| Collections (smart and custom) | create, update, delete, products of a collection |
+| Orders and line items | — |
+| Customers | — |
+| Inventory levels and locations | stock per variant |
+| Discounts | create, update |
+| Draft orders | create, update |
+| Fulfillments | — |
+| Metafields | create, update, delete |
 
-<br>
+**Webhooks**
+- HMAC-SHA256 verification, every event stored, duplicate deliveries processed once.
+- Your own handler class per topic; failed events can be retried.
 
-> ### 🔄 Data Synchronization
->
-> | Entity | Sync | Push | Update | Delete |
-> |:-------|:----:|:----:|:------:|:------:|
-> | Products & Variants | ✅ | ✅ | ✅ | ✅ |
-> | Product Types | ✅ | ✅ | ✅ | ✅ |
-> | Product Tags | ✅ | ✅ | ✅ | ✅ |
-> | Orders & Line Items | ✅ | — | — | — |
-> | Customers | ✅ | ✅ | ✅ | — |
-> | Collections | ✅ | ✅ | ✅ | ✅ |
-> | Discounts | ✅ | ✅ | ✅ | — |
-> | Draft Orders | ✅ | ✅ | ✅ | — |
-> | Fulfillments | ✅ | — | — | — |
-> | Metafields | ✅ | ✅ | ✅ | ✅ |
-> | Inventory Levels | ✅ | ✅ | ✅ | — |
+**Stores**
+- One store from `.env`, or any number of stores from the database.
+- With several stores the panel shows one store at a time and each store's money in its own currency, which is read from Shopify.
+- Users can be limited to the stores assigned to them.
 
-<br>
-
-> ### 🪝 Webhooks
->
-> **HMAC-SHA256 Verification** — Cryptographic verification of webhook authenticity  
-> **Idempotent Processing** — Safe handling of duplicate webhook deliveries  
-> **Event Storage** — Full audit trail of all received webhooks
-
-<br>
-
-> ### 🏪 Store Management
->
-> **Multi-Store Support** — Manage unlimited Shopify stores from one app  
-> **Single-Store Mode** — Simplified setup for single-store applications  
-> **Access Control** — Restrict users to specific stores
-
-<br>
-
-> ### 🎛️ Filament v5 Admin Panel
->
-> **17+ Resources** — Full CRUD for all Shopify entities  
-> **Dashboard Widgets** — Real-time stats, top products, inventory alerts  
-> **Sync Actions** — One-click sync buttons with confirmation dialogs  
-> **RBAC** — 7 roles, 55+ permissions out of the box  
-> **Activity Logging** — Complete audit trail of all actions
-
-<br>
-
-> ### 🛡️ Enterprise Ready
->
-> **PHP 8.3 Strict Types** — Full type safety across entire codebase  
-> **Comprehensive Tests** — PHPUnit/Pest test suite included  
-> **PHPDoc Coverage** — Complete documentation for IDE support
-
-<br>
-
----
-
-## 🎯 Artisan Commands
-
-<br>
-
-> ### 🔧 Setup & Configuration
->
-> ```bash
-> # Create store from .env credentials (supports OAuth2 Client Credentials)
-> php artisan shopify:setup
-> php artisan shopify:setup --oauth --custom-domain=your-domain.com --currency=USD
-> 
-> # Assign Super Admin role to a user (required for first-time setup)
-> php artisan shopify:assign-admin your-email@example.com
-> ```
-
-<br>
-
-> ### 🔄 Sync Commands
->
-> ```bash
-> # Sync individual entities
-> php artisan shopify:sync:products      # Products & variants
-> php artisan shopify:sync:orders        # Orders & line items
-> php artisan shopify:sync:customers     # Customer data
-> php artisan shopify:sync:collections   # Smart & custom collections
-> php artisan shopify:sync:inventory     # Inventory levels
-> php artisan shopify:sync:discounts     # Discount codes & rules
-> php artisan shopify:sync:draft-orders  # Draft orders
-> php artisan shopify:sync:fulfillments  # Fulfillment data
-> php artisan shopify:sync:metafields    # Product/collection metafields
-> 
-> # Sync everything at once
-> php artisan shopify:sync:all
-> 
-> # With options
-> php artisan shopify:sync:products --store=your-store.myshopify.com
-> php artisan shopify:sync:orders --date-from=2026-01-01 --date-to=2026-03-20
-> php artisan shopify:sync:products --dry-run  # Preview without syncing
-> ```
-
-<br>
-
----
-
-## 🏁 Getting Started (5 Minutes)
-
-<br>
-
-> ### Step 1: Install & Configure
->
-> ```bash
-> # Install the package
-> composer require giorgigrdzelidze/laravel-shopify-sdk
-> 
-> # Publish config and migrations
-> php artisan vendor:publish --tag=shopify-config
-> php artisan vendor:publish --tag=shopify-migrations
-> php artisan migrate
-> ```
-
-<br>
-
-> ### Step 2: Configure Environment
->
-> Add to your `.env` file:
->
-> ```env
-> # For Single Store (simplest setup)
-> SHOPIFY_SINGLE_STORE_ENABLED=true
-> SHOPIFY_SHOP_DOMAIN=your-store.myshopify.com
-> SHOPIFY_ACCESS_TOKEN=shpat_xxxxxxxxxxxxxxxxxxxxx
-> 
-> # For OAuth / Multi-Store
-> SHOPIFY_CLIENT_ID=your-client-id
-> SHOPIFY_CLIENT_SECRET=your-client-secret
-> SHOPIFY_API_VERSION=2026-01
-> ```
-
-<br>
-
-> ### Step 3: Setup Store & Admin Access
->
-> ```bash
-> # Create your store in the database
-> php artisan shopify:setup
-> 
-> # For 2026+ apps using OAuth2 Client Credentials:
-> php artisan shopify:setup --oauth --custom-domain=your-domain.com --currency=USD
-> 
-> # Seed roles and permissions
-> php artisan db:seed --class="LaravelShopifySdk\\Database\\Seeders\\ShopifyRolesAndPermissionsSeeder"
-> 
-> # 🔑 IMPORTANT: Assign yourself as Super Admin
-> php artisan shopify:assign-admin your-email@example.com
-> ```
-
-<br>
-
-> ### Step 4: Enable Filament (Optional)
->
-> ```bash
-> # Install Filament if not already installed
-> composer require filament/filament:"^5.0"
-> ```
->
-> Update `config/shopify.php`:
->
-> ```php
-> 'filament' => [
->     'enabled' => true,
->     'slug_prefix' => 'shopify',         // default — see below
->     'navigation_group' => null,         // null = SDK semantic defaults
-> ],
-> ```
->
-> Wire the SDK resources into your admin panel with **one line**:
->
-> ```php
-> use LaravelShopifySdk\Filament\ShopifyPanel;
->
-> public function panel(Panel $panel): Panel
-> {
->     return ShopifyPanel::registerOn(
->         $panel
->             ->default()
->             ->id('admin')
->             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
->             // ... your own panel config
->     );
-> }
-> ```
->
-> `ShopifyPanel::registerOn()` reads the config, filters resources/pages/widgets
-> by per-key toggles, and applies the navigation group override. If
-> `shopify.filament.enabled` is `false`, it returns the panel untouched.
->
-> Add the trait to your User model:
->
-> ```php
-> use LaravelShopifySdk\Traits\HasShopifyRoles;
-> 
-> class User extends Authenticatable
-> {
->     use HasShopifyRoles;
-> }
-> ```
-
-<br>
-
-> ### Step 5: Start Syncing! 🚀
->
-> ```bash
-> # Sync your products
-> php artisan shopify:sync:products
-> 
-> # Sync everything
-> php artisan shopify:sync:all
-> 
-> # Visit the admin panel
-> open http://your-app.test/admin
-> ```
-
-<br>
-
-> ### 🎉 You're Done!
->
-> Your Shopify data is now synced and you have full admin access.  
-> Visit `/admin` to see your dashboard with products, orders, customers, and more.
-
-<br>
-
----
-
-## 📋 Table of Contents
-
-- [Requirements](#-requirements)
-- [Quick Start](#-quick-start)
-- [Installation](#-installation)
-- [Configuration](#-configuration)
-- [Usage](#-usage)
-- [Filament v5 Integration](#-filament-v5-integration-optional)
-- [Testing](#-testing)
-- [Security](#-security)
-- [Troubleshooting](#-troubleshooting)
-- [Contributing](#-contributing)
+**Filament v5 admin panel (optional)**
+- 15 resources, an analytics page and 10 widgets, registered with one line.
+- Every text in English, Georgian and Russian.
+- Lists stay readable on a phone.
+- 7 roles and 62 permissions, or your application's own access rules.
+- Activity log of every action.
 
 ---
 
 ## 📦 Requirements
 
 | Requirement | Version |
-|------------|--------|
+|---|---|
 | PHP | 8.3+ |
 | Laravel | 12.x / 13.x |
 | Database | MySQL / PostgreSQL / SQLite |
-| Filament *(optional)* | 5.0+ |
-
-### Compatibility Matrix
-
-| Component | Version | Status |
-|-----------|---------|--------|
-| **PHP** | 8.3+ | ✅ Required |
-| **Laravel** | 12.x, 13.x | ✅ Required |
-| **Filament** | v5 | ⚡ Optional |
-| **Shopify API** | 2026-01 | ✅ Default |
+| Filament *(optional)* | 5.x |
 
 ---
 
 ## 🚀 Quick Start
 
+One store, credentials in `.env`, five steps.
+
 ```bash
-# 1️⃣ Install the package
+# 1. Install
 composer require giorgigrdzelidze/laravel-shopify-sdk
 
-# 2️⃣ Publish config and migrations
+# 2. Publish the config and the migrations, then migrate
 php artisan vendor:publish --tag=shopify-config
-php artisan vendor:publish --tag=shopify-migrations
-
-# 3️⃣ Run migrations
-php artisan migrate
-
-# 4️⃣ Configure your .env
-SHOPIFY_CLIENT_ID=your-client-id
-SHOPIFY_CLIENT_SECRET=your-client-secret
-SHOPIFY_API_VERSION=2026-01
-
-# 5️⃣ Start syncing!
-php artisan shopify:sync:products
-```
-
-**That's it!** 🎉 You're ready to integrate with Shopify.
-
----
-
-## 💾 Installation
-
-Install the package via Composer:
-
-```bash
-composer require giorgigrdzelidze/laravel-shopify-sdk
-```
-
-Publish the configuration file:
-
-```bash
-php artisan vendor:publish --tag=shopify-config
-```
-
-Publish and run migrations:
-
-```bash
 php artisan vendor:publish --tag=shopify-migrations
 php artisan migrate
 ```
 
-### 📚 Namespace & Autoloading
-
-This package uses the root namespace `LaravelShopifySdk\` for all classes. After installing or updating the package, ensure you regenerate the autoloader:
-
-```bash
-composer dump-autoload
-```
-
-**Package Structure:**
-
-| Namespace | Purpose |
-|-----------|--------|
-| `LaravelShopifySdk\Auth\*` | 🔐 Authentication and OAuth |
-| `LaravelShopifySdk\Clients\*` | ⚡ API clients (GraphQL, REST) |
-| `LaravelShopifySdk\Models\*` | 📦 Eloquent models |
-| `LaravelShopifySdk\Sync\*` | 🔄 Sync engine |
-| `LaravelShopifySdk\Commands\*` | 🎯 Artisan commands |
-| `LaravelShopifySdk\Webhooks\*` | 🪝 Webhook handling |
-| `LaravelShopifySdk\Exceptions\*` | ⚠️ Custom exceptions |
-
----
-
-## ⚙️ Configuration
-
-### Environment Variables
-
-Add these to your `.env` file:
-
 ```env
-# Shopify API Version
-SHOPIFY_API_VERSION=2026-01
-
-# Webhook Secret (required for webhooks)
-SHOPIFY_WEBHOOK_SECRET=your-webhook-secret
-
-# Optional: Filament Integration
-SHOPIFY_FILAMENT_ENABLED=false
-```
-
-### Single Store Mode vs Multi-Store Mode
-
-Choose one of the following configurations:
-
-#### Option 1: Single Store Mode (Recommended for single store)
-
-Use this if you're managing a single Shopify store. No database required for store credentials.
-
-```env
-# Enable Single Store Mode
+# 3. .env
 SHOPIFY_SINGLE_STORE_ENABLED=true
 SHOPIFY_SHOP_DOMAIN=your-store.myshopify.com
 SHOPIFY_ACCESS_TOKEN=shpat_xxxxxxxxxxxxxxxxxxxxx
 ```
 
-**How to get your access token (Legacy - before Jan 2026):**
-1. Go to your Shopify Admin
-2. Settings → Apps and sales channels → Develop apps
-3. Create a custom app with required scopes
-4. Install the app and copy the Admin API access token
+```bash
+# 4. Create the store row (it carries the currency and the custom domain)
+php artisan shopify:setup --custom-domain=your-store.com
 
-**How to get your access token (2026+ - Client Credentials Grant):**
+# 5. Sync
+php artisan shopify:sync:all
+```
 
-> ⚠️ **Important:** Starting January 1, 2026, Shopify no longer allows creating legacy custom apps in the store admin. New apps must be created via the Developer Dashboard and use OAuth2 Client Credentials Grant.
-
-1. Create your app in the [Shopify Developer Dashboard](https://partners.shopify.com)
-2. Get your **Client ID** and **Client Secret**
-3. Install the app to your store
-4. Use the setup command with `--oauth` flag to obtain access token:
+No access token yet? An app created in the Shopify Dev Dashboard gets one from its Client ID and Secret:
 
 ```bash
-php artisan shopify:setup --oauth --custom-domain=your-domain.com --currency=USD
+php artisan shopify:setup --oauth --custom-domain=your-store.com
 ```
 
-#### Option 2: Multi-Store Mode (For multiple stores with OAuth)
+To add the admin panel, continue with [Filament admin panel](#-filament-admin-panel-optional). For more than one store, read [Several stores in one app](#-several-stores-in-one-app).
 
-Use this if you're building a public app or managing multiple stores.
+---
+
+## 🔩 Configuration
+
+### Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SHOPIFY_API_VERSION` | `2026-04` | Admin API version used for every call |
+| `SHOPIFY_SINGLE_STORE_ENABLED` | `false` | `true`: one store, read from the two lines below |
+| `SHOPIFY_SHOP_DOMAIN` | — | The store's `*.myshopify.com` domain. With several stores it names the main one |
+| `SHOPIFY_ACCESS_TOKEN` | — | Admin API access token of that store |
+| `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` | — | App credentials: OAuth install and `shopify:setup --oauth` |
+| `SHOPIFY_SCOPES` | products, orders, customers, inventory (read and write) | Scopes asked for during OAuth install |
+| `SHOPIFY_REDIRECT_URI` | `/shopify/callback` | OAuth callback |
+| `SHOPIFY_WEBHOOK_SECRET` | — | Verifies incoming webhooks |
+| `SHOPIFY_WEBHOOK_QUEUE` / `SHOPIFY_WEBHOOK_ASYNC` | `default` / `true` | Where and how webhook events are processed |
+| `SHOPIFY_SYNC_CHUNK_SIZE` | `250` | Records per page while syncing |
+| `SHOPIFY_FILAMENT_ENABLED` | `false` | Turns the Filament panel on |
+| `SHOPIFY_FILAMENT_SLUG_PREFIX` | `shopify` | URL prefix of the panel's resources |
+| `SHOPIFY_FILAMENT_CACHE_TTL` | `300` | Seconds the widgets keep their numbers |
+| `SHOPIFY_TESTING_CRUD_ENABLED` | `false` | Local-only create/edit/delete, for testing |
+| `SHOPIFY_LOG_CHANNEL` / `SHOPIFY_LOG_LEVEL` | `stack` / `info` | Logging |
+
+Timeouts, retries, rate limits, table names and the per-resource switches of the panel are in `config/shopify.php`.
+
+### Single-store mode
 
 ```env
-# Disable Single Store Mode
-SHOPIFY_SINGLE_STORE_ENABLED=false
-
-# OAuth Credentials (required for multi-store)
-SHOPIFY_CLIENT_ID=your-client-id
-SHOPIFY_CLIENT_SECRET=your-client-secret
-SHOPIFY_SCOPES=read_products,write_products,read_orders,write_orders,read_customers,write_customers,read_inventory,write_inventory
-SHOPIFY_REDIRECT_URI=https://your-app.com/shopify/callback
+SHOPIFY_SINGLE_STORE_ENABLED=true
+SHOPIFY_SHOP_DOMAIN=your-store.myshopify.com
+SHOPIFY_ACCESS_TOKEN=shpat_xxxxxxxxxxxxxxxxxxxxx
 ```
 
-**Important:** In multi-store mode, stores must be installed via OAuth flow before syncing. The package will store credentials in the `shopify_stores` table.
+The credentials are read from `.env`; the sync commands need no row in `shopify_stores`.
 
-**To install a store manually in multi-store mode:**
+> In this mode the product, order, customer, inventory and collection syncs (and `shopify:sync:all`) know that one store only: `--store=` is not honoured and other rows in `shopify_stores` are not synced. For a second store use multi-store mode.
+
+### Multi-store mode
+
+```env
+SHOPIFY_SINGLE_STORE_ENABLED=false
+```
+
+Each store is a row in the `shopify_stores` table and carries its own encrypted access token; `.env` holds no per-store keys. A store gets its row in one of four ways:
+
+- the OAuth install route, for an app merchants install (see [OAuth installation](#oauth-installation));
+- `php artisan shopify:setup --domain=… --token=…` (or `--oauth`);
+- the **Stores** page of the Filament panel;
+- code:
+
 ```php
 use LaravelShopifySdk\Auth\StoreRepository;
 
-$repository = app(StoreRepository::class);
-$repository->createOrUpdate(
+app(StoreRepository::class)->createOrUpdate(
     shopDomain: 'your-store.myshopify.com',
     accessToken: 'shpat_xxxxxxxxxxxxxxxxxxxxx',
     scopes: 'read_products,write_products,read_orders'
 );
 ```
 
-### Configuration File
+### Where the access token comes from
 
-The `config/shopify.php` file provides extensive customization options:
+**Apps created in the Shopify Dev Dashboard (2026+).** Since January 1, 2026 Shopify no longer lets you create legacy custom apps in the store admin. Create the app in the Dev Dashboard, install it on the store, put its Client ID and Secret in `.env`, and let the setup command ask for a token:
 
-- API version and endpoints
-- OAuth settings
-- Route configuration
-- Webhook handling
-- Rate limiting parameters
-- Sync behavior
-- Filament integration
-- Logging preferences
+```bash
+php artisan shopify:setup --oauth
+```
+
+**Legacy custom apps (created before 2026).** Shopify Admin → Settings → Apps and sales channels → Develop apps → your app → Admin API access token.
+
+---
+
+## 🏪 Several stores in one app
+
+A worked example: a main store and a second storefront, both served by one Laravel app.
+
+```env
+SHOPIFY_SINGLE_STORE_ENABLED=false
+
+# The main store. In multi-store mode this line only names it:
+# the orders list and the analytics page open on this store.
+SHOPIFY_SHOP_DOMAIN=main-store.myshopify.com
+
+# Used by `shopify:setup --oauth`
+SHOPIFY_CLIENT_ID=your-client-id
+SHOPIFY_CLIENT_SECRET=your-client-secret
+```
+
+```bash
+# One row per store
+php artisan shopify:setup --domain=main-store.myshopify.com --token=shpat_xxx --custom-domain=main-store.com
+php artisan shopify:setup --domain=second-store.myshopify.com --token=shpat_yyy --custom-domain=second-store.com
+
+# Check
+php artisan shopify:sync:stores
+```
+
+**What you get**
+
+- **Sync commands** run for every active store; `--store=second-store.myshopify.com` limits a run to one.
+- **Orders list**: a tab per store, opening on the main store; the stat cards count the store of the open tab.
+- **Analytics page**: one store at a time, never a sum across stores.
+- **Currency**: each store's currency is read from Shopify while its orders or products are synced, and money is shown in the currency of the order.
+
+**Things to know**
+
+- **One Client ID / Secret pair.** `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` are the only app credentials the package reads. A store that belongs to another Shopify app is added with its own token (`--token`, the Stores page or `createOrUpdate()`); where that app's keys are kept is up to your application.
+- **Tokens from the client credentials grant expire** (Shopify issues them for about 24 hours; `shopify:setup --oauth` prints `expires_in`). The package does not renew them. Run `shopify:setup --oauth --domain=…` on a schedule, or renew the token in your own code and save it on the store row.
+- **Order numbers repeat across stores** (each store starts at `#1001`), so anything that looks an order up by its number has to name the store as well.
+- **Users can be limited to stores**: `$user->canAccessStore($store)`; a user with no stores assigned sees all of them.
 
 ---
 
 ## 📖 Usage
 
-### 🔐 OAuth Installation Flow
+### OAuth installation
 
-#### 1. Register Your App
+For an app that merchants install themselves.
 
-Create a Shopify app in your Partner Dashboard and configure:
-- **App URL**: `https://your-app.com`
-- **Allowed redirection URL(s)**: `https://your-app.com/shopify/callback`
-
-#### 2. Installation Route
-
-Direct merchants to your install route:
+1. In your Shopify app settings set **App URL** to `https://your-app.com` and **Allowed redirection URL** to `https://your-app.com/shopify/callback`.
+2. Send the merchant to the install route:
 
 ```
 https://your-app.com/shopify/install?shop=store-name.myshopify.com
 ```
 
-The package handles the OAuth flow automatically:
-1. Redirects to Shopify for authorization
-2. Validates the callback HMAC
-3. Exchanges code for access token
-4. Stores encrypted credentials in database
+The package redirects to Shopify, validates the callback's HMAC, exchanges the code for an access token and stores it, encrypted, on the store's row. The store is then active and ready for API calls.
 
-#### 3. Post-Installation
-
-After successful installation, the store is marked as active and ready for API calls.
-
-### ⚡ Making API Calls
-
-#### GraphQL API (Recommended)
+### API calls
 
 ```php
 use LaravelShopifySdk\Clients\ShopifyClient;
 
 $client = app(ShopifyClient::class);
-
-// Get store instance
 $store = $client->getStore('store-name.myshopify.com');
+```
 
-// Execute GraphQL query
+**GraphQL (recommended)**
+
+```php
 $query = <<<GQL
 {
   products(first: 10) {
-    edges {
-      node {
-        id
-        title
-        status
-      }
-    }
+    edges { node { id title status } }
   }
 }
 GQL;
 
 $response = $client->graphql($store)->query($store, $query);
+
+// A query with variables takes them as the third argument
+$response = $client->graphql($store)->query($store, $queryWithVariables, ['first' => 10]);
 ```
 
-#### REST API
+**REST**
 
 ```php
-// GET request
-$products = $client->rest($store)->get($store, 'products.json', [
-    'limit' => 50,
-    'status' => 'active',
-]);
+$products = $client->rest($store)->get($store, 'products.json', ['limit' => 50, 'status' => 'active']);
 
-// POST request
 $product = $client->rest($store)->post($store, 'products.json', [
-    'product' => [
-        'title' => 'New Product',
-        'vendor' => 'My Store',
-    ],
+    'product' => ['title' => 'New Product', 'vendor' => 'My Store'],
 ]);
 
-// PUT request
 $updated = $client->rest($store)->put($store, 'products/123.json', [
     'product' => ['status' => 'draft'],
 ]);
 
-// DELETE request
 $client->rest($store)->delete($store, 'products/123.json');
 ```
 
-### 🪝 Webhooks
+Both clients have a `paginate()` method that walks every page and hands each one to your callback.
 
-#### Setup Webhooks in Shopify
+### Webhooks
 
-Register webhooks in your Shopify admin or via API:
+Webhooks arrive at `POST /shopify/webhooks`. Register the address in Shopify, for example:
 
 ```
-POST /admin/api/2026-01/webhooks.json
+POST /admin/api/2026-04/webhooks.json
 {
   "webhook": {
     "topic": "products/create",
@@ -636,151 +339,102 @@ POST /admin/api/2026-01/webhooks.json
 }
 ```
 
-#### Webhook Verification
+- Every request is verified with HMAC-SHA256 against `SHOPIFY_WEBHOOK_SECRET`; a wrong signature gets a `401`.
+- Every event is stored in `shopify_webhook_events`: an audit trail, protection against duplicate deliveries, and something to retry from.
+- Events are processed on the queue by default.
+- `app/uninstalled` marks the store inactive out of the box.
 
-Webhooks are automatically verified using HMAC-SHA256. Invalid webhooks are rejected with a 401 response.
+Your own handler for a topic is a class with one method, named in the config:
 
-#### Processing Webhooks
+```php
+use LaravelShopifySdk\Models\Sync\WebhookEvent;
+use LaravelShopifySdk\Webhooks\WebhookHandlerInterface;
 
-The package stores all webhook events in the `shopify_webhook_events` table for:
-- Idempotency (prevents duplicate processing)
-- Audit trail
-- Retry capability
-
-Webhooks are processed asynchronously by default. The `app/uninstalled` webhook automatically marks stores as inactive.
-
-### 🏪 Store Setup Command
-
-The `shopify:setup` command creates or updates a store from environment credentials:
-
-```bash
-# Basic setup (uses SHOPIFY_SHOP_DOMAIN and SHOPIFY_ACCESS_TOKEN from .env)
-php artisan shopify:setup
-
-# With custom domain and currency
-php artisan shopify:setup --custom-domain=lumino.ge --currency=GEL
-
-# Using OAuth2 Client Credentials Grant (2026+ method)
-php artisan shopify:setup --oauth --custom-domain=lumino.ge --currency=GEL
-
-# With explicit options
-php artisan shopify:setup --domain=your-store.myshopify.com --token=shpat_xxx
+class OrderCreatedHandler implements WebhookHandlerInterface
+{
+    public function handle(WebhookEvent $event): void
+    {
+        // $event->payload
+    }
+}
 ```
 
-**Options:**
-| Option | Description |
-|--------|-------------|
-| `--domain` | Shop domain (defaults to `SHOPIFY_SHOP_DOMAIN`) |
-| `--token` | Access token (defaults to `SHOPIFY_ACCESS_TOKEN`) |
-| `--custom-domain` | Custom domain (e.g., `lumino.ge`) |
-| `--currency` | Store currency (e.g., `GEL`, `USD`) |
-| `--oauth` | Use OAuth2 Client Credentials Grant to obtain token |
-
-The `--oauth` flag uses `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` to programmatically obtain an access token via the Client Credentials Grant flow.
-
----
-
-### 🔄 Data Synchronization
-
-#### Manual Sync via Artisan
+```php
+// config/shopify.php
+'webhooks' => [
+    'handlers' => [
+        'orders/create' => \App\Webhooks\OrderCreatedHandler::class,
+    ],
+],
+```
 
 ```bash
-# Sync products
-php artisan shopify:sync:products --store=store-name.myshopify.com
+# Run failed events again
+php artisan shopify:webhooks:retry --topic=orders/create --limit=50
+```
 
-# Sync orders (with date range)
+### Syncing data
+
+```bash
+php artisan shopify:sync:products
 php artisan shopify:sync:orders --date-from=2026-01-01 --date-to=2026-03-16
-
-# Sync customers (incremental since last sync)
 php artisan shopify:sync:customers --since=2026-03-01
-
-# Sync inventory
-php artisan shopify:sync:inventory
-
-# Sync all entities
 php artisan shopify:sync:all
 
-# Dry run (preview without syncing)
-php artisan shopify:sync:products --dry-run
+# One store only
+php artisan shopify:sync:products --store=store-name.myshopify.com
 
-# Sync all active stores
-php artisan shopify:sync:products
+# See what would run
+php artisan shopify:sync:products --dry-run
 ```
 
-#### Scheduled Sync
-
-Add to `routes/console.php` (Laravel 12+):
+**On a schedule** (`routes/console.php`):
 
 ```php
 use Illuminate\Support\Facades\Schedule;
 
-// Sync products daily at 2 AM
 Schedule::command('shopify:sync:products')->dailyAt('02:00');
-
-// Sync orders every hour
 Schedule::command('shopify:sync:orders')->hourly();
-
-// Sync customers daily at 3 AM
 Schedule::command('shopify:sync:customers')->dailyAt('03:00');
-
-// Sync inventory every 15 minutes
 Schedule::command('shopify:sync:inventory')->everyFifteenMinutes();
-
-// Sync everything daily at 1 AM
-Schedule::command('shopify:sync:all')->dailyAt('01:00');
 ```
 
-#### Programmatic Sync
+**From code:**
 
 ```php
-use LaravelShopifySdk\Sync\SyncRunner;
 use LaravelShopifySdk\Auth\StoreRepository;
+use LaravelShopifySdk\Sync\SyncRunner;
 
+$store = app(StoreRepository::class)->findByDomain('store-name.myshopify.com');
 $runner = app(SyncRunner::class);
-$repository = app(StoreRepository::class);
 
-$store = $repository->findByDomain('store-name.myshopify.com');
+$run = $runner->syncProducts($store, ['since' => '2026-03-01']);
+echo "Synced {$run->counts['products']} products in {$run->duration_ms}ms";
 
-// Sync products
-$syncRun = $runner->syncProducts($store, [
-    'since' => '2026-03-01',
-]);
-
-echo "Synced {$syncRun->counts['products']} products in {$syncRun->duration_ms}ms";
-
-// Sync orders with date range
-$syncRun = $runner->syncOrders($store, [
+$run = $runner->syncOrders($store, [
     'date_from' => '2026-01-01',
     'date_to' => '2026-03-16',
 ]);
 ```
 
-### 📦 Data Models
+`SyncRunner` also has `syncCustomers`, `syncInventory`, `syncCollections`, `syncDiscounts`, `syncDraftOrders`, `syncFulfillments` and `syncMetafields`. Every run is recorded in `shopify_sync_runs` with its counts, duration and errors.
 
-All synced data is stored with:
-- **Full JSON payload** in `payload` column
-- **Searchable columns** for common queries
-- **Relationships** between entities
+### Models
+
+Every synced record keeps the full Shopify payload in a `payload` column next to the columns you search by.
 
 ```php
-use LaravelShopifySdk\Models\Product;
-use LaravelShopifySdk\Models\Order;
-use LaravelShopifySdk\Models\Customer;
+use LaravelShopifySdk\Models\Core\Product;
+use LaravelShopifySdk\Models\Orders\Order;
 
-// Query products
 $products = Product::where('store_id', $store->id)
     ->where('status', 'active')
     ->where('vendor', 'Nike')
     ->get();
 
-// Access full payload
-$productData = $product->payload;
-
-// Relationships
 $variants = $product->variants;
-$store = $product->store;
+$raw = $product->payload;
 
-// Query orders
 $orders = Order::where('store_id', $store->id)
     ->where('financial_status', 'paid')
     ->whereBetween('processed_at', [$from, $to])
@@ -788,241 +442,208 @@ $orders = Order::where('store_id', $store->id)
     ->get();
 ```
 
----
+| Namespace | Models |
+|---|---|
+| `LaravelShopifySdk\Models\Core` | `Store`, `Product`, `Variant`, `ProductType`, `ProductTag`, `Collection`, `Customer`, `Location` |
+| `LaravelShopifySdk\Models\Orders` | `Order`, `OrderLine`, `DraftOrder`, `Fulfillment`, `FulfillmentOrder`, `FulfillmentEvent` |
+| `LaravelShopifySdk\Models\Inventory` | `InventoryLevel` |
+| `LaravelShopifySdk\Models\Marketing` | `Discount`, `DiscountCode`, `Metafield`, `MetafieldDefinition` |
+| `LaravelShopifySdk\Models\Sync` | `SyncRun`, `WebhookEvent`, `ShopifyLog` |
+| `LaravelShopifySdk\Models\Access` | `Role`, `Permission` |
 
-## 📊 Rate Limiting
+### Events
 
-The package automatically handles rate limiting for both REST and GraphQL APIs:
+```php
+use Illuminate\Support\Facades\Event;
+use LaravelShopifySdk\Events\SyncCompleted;
+use LaravelShopifySdk\Events\SyncFailed;
 
-### REST API
-- Bucket-based rate limiting (40 requests per second)
-- Automatic throttling when approaching limits
-- Respects `X-Shopify-Shop-Api-Call-Limit` header
+Event::listen(SyncCompleted::class, function (SyncCompleted $event) {
+    // $event->store, $event->entity, $event->syncRun, $event->counts, $event->durationMs
+});
 
-### GraphQL API
-- Cost-based throttling (1000 points maximum)
-- Monitors `extensions.cost` in responses
-- Throttles when available points drop below threshold
-- Restores at 50 points per second
-
-### Retry Logic
-- Automatic retries on 429 (rate limit) responses
-- Exponential backoff for 5xx server errors
-- Configurable retry attempts and delays
-
----
-
-## 🔖 API Versioning
-
-Shopify guarantees stable API versions for **minimum 12 months**. The package defaults to `2026-01`.
-
-### Upgrading API Versions
-
-1. Update `SHOPIFY_API_VERSION` in `.env`
-2. Review [Shopify's changelog](https://shopify.dev/docs/api/release-notes)
-3. Test thoroughly in development
-4. Deploy to production
-
-The package supports per-store API versions if needed.
+Event::listen(SyncFailed::class, function (SyncFailed $event) {
+    // $event->store, $event->entity, $event->syncRun, $event->exception, $event->durationMs
+});
+```
 
 ---
 
-## 🧩 Filament v5 Integration (Optional)
+## 🎯 Artisan commands
 
-> **Note:** Filament is **completely optional** and not a hard dependency. Install only if you need admin panel features.
+| Command | What it does |
+|---|---|
+| `shopify:setup` | Creates or updates a store row |
+| `shopify:sync:stores` | Lists the active stores |
+| `shopify:sync:products` | Products and variants |
+| `shopify:sync:orders` | Orders and line items |
+| `shopify:sync:customers` | Customers |
+| `shopify:sync:inventory` | Inventory levels and locations |
+| `shopify:sync:collections` | Smart and custom collections |
+| `shopify:sync:discounts` | Discounts and their codes |
+| `shopify:sync:draft-orders` | Draft orders |
+| `shopify:sync:fulfillments` | Fulfillments |
+| `shopify:sync:metafields` | Metafields |
+| `shopify:sync:all` | Every entity above in one run |
+| `shopify:webhooks:retry` | Runs failed webhook events again |
+| `shopify:assign-admin {email}` | Gives a user the Super Admin role of the panel |
 
-### Installation
+**Options of the sync commands**
+
+| Option | Commands | Meaning |
+|---|---|---|
+| `--store=` | all | Shop domain; without it every active store is synced |
+| `--dry-run` | all | Shows what would run, syncs nothing |
+| `--since=` | products, orders, customers, inventory, all | Only records updated since this date |
+| `--date-from=`, `--date-to=` | orders, all | Orders created in this range |
+| `--queue` | products, orders, customers, inventory, all | Dispatches the sync as a job |
+
+**`shopify:setup`**
+
+```bash
+# From SHOPIFY_SHOP_DOMAIN and SHOPIFY_ACCESS_TOKEN
+php artisan shopify:setup
+
+# Token from the app's Client ID and Secret
+php artisan shopify:setup --oauth --custom-domain=lumino.ge --currency=GEL
+
+# Everything named
+php artisan shopify:setup --domain=your-store.myshopify.com --token=shpat_xxx
+```
+
+| Option | Description |
+|---|---|
+| `--domain` | Shop domain (defaults to `SHOPIFY_SHOP_DOMAIN`) |
+| `--token` | Access token (defaults to `SHOPIFY_ACCESS_TOKEN`) |
+| `--oauth` | Ask Shopify for a token with `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` (client credentials grant) |
+| `--custom-domain` | The store's public domain (e.g. `lumino.ge`) |
+| `--currency` | Starting currency (e.g. `GEL`). From v2.3.0 the order and product syncs read the shop's currency from Shopify and keep the store row equal to it |
+
+---
+
+## 🧩 Filament admin panel (optional)
+
+Filament is not a hard dependency: install it only if you want the panel.
 
 ```bash
 composer require filament/filament:"^5.0"
 ```
 
-### Enable in Config
-
 ```php
 // config/shopify.php
 'filament' => [
     'enabled' => true,
+    'slug_prefix' => 'shopify',     // resources live at /admin/shopify/…
+    'navigation_group' => null,     // null = each resource's own group; a string = one group for all
 ],
 ```
 
-### ✨ Features
-
-- 📱 **Mobile-first design** - Responsive tables and forms
-- 📋 **Resources** - Stores, Products, Variants, Orders, Customers, Locations, Inventory, Webhooks, Sync Runs
-- 📊 **Widgets** - Sync health dashboard, order statistics, product counts, top selling products, inventory alerts
-- ⚡ **Sync Actions** - One-click sync buttons on Products, Orders, Customers pages
-- 📈 **Filtered Order Summary** - Real-time statistics when filters are applied
-- 🔍 **Filters** - Store, status, date ranges
-- ⚡ **Cached queries** - Widget data cached for 5 minutes
-- 🎨 **Auto-discovery** - Resources and widgets auto-register when enabled
-
-### Filament v5 Compatibility
-
-This package is built for **Filament v5** with:
-- Modern panel API
-- Auto-discovery support
-- Mobile-first responsive design
-- Enhanced widget system
-
-### 🏪 Stores CRUD Management
-
-Full CRUD operations for managing Shopify stores directly from Filament:
-
-**Features:**
-- **Create stores** manually with token mode (shop_domain, access_token, scopes)
-- **Edit stores** - rotate tokens, update scopes, activate/deactivate
-- **Delete stores** - with confirmation and cascade delete
-- **Test Connection** - verify store credentials with a lightweight API call
-- **Sync Actions** - trigger sync for products, orders, customers, or all data
-
-**Token Security:**
-- Access tokens are encrypted at rest using Laravel's encryption
-- Tokens are hidden in forms with reveal option
-- Masked token display in views (e.g., `shpa••••••cdef`)
-
-**Store Modes:**
-- `oauth` - Store installed via Shopify OAuth flow
-- `token` - Store added manually with access token
-
-### 🧪 Sandbox CRUD Mode (Testing)
-
-For testing UI flows, filtering, and relationships, enable Sandbox CRUD mode:
-
-```env
-SHOPIFY_TESTING_CRUD_ENABLED=true
-```
-
-Or in config:
+Register everything with one line in your panel provider:
 
 ```php
-// config/shopify.php
-'filament' => [
-    'testing_crud_enabled' => env('SHOPIFY_TESTING_CRUD_ENABLED', false),
-],
+use LaravelShopifySdk\Filament\ShopifyPanel;
+
+public function panel(Panel $panel): Panel
+{
+    return ShopifyPanel::registerOn(
+        $panel
+            ->default()
+            ->id('admin')
+            ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
+            // ... your own panel config
+    );
+}
 ```
 
-**When enabled:**
-- Create/Edit/Delete actions appear for Products, Orders, Customers
-- ⚠️ **Sandbox Mode** warning badge displayed in forms
-- JSON payload editor available for raw data manipulation
-- Changes are **LOCAL ONLY** - they do NOT sync back to Shopify
+`ShopifyPanel::registerOn()` reads the config, registers the resources, pages and widgets that are switched on, and applies the navigation group. With `shopify.filament.enabled` set to `false` it returns the panel untouched.
 
-**Use cases:**
-- Testing Filament UI components
-- Developing custom filters and actions
-- Populating test data for demos
-- Debugging relationship queries
+### What the panel contains
 
-### ⚡ Sync Action Buttons
+| | |
+|---|---|
+| **Resources** | Stores, Products (with variants), Product Types, Product Tags, Collections, Orders, Draft Orders, Fulfillments, Customers, Discounts, Metafields, Activity Log. Users, Roles and Permissions are off by default, since most apps have their own |
+| **Page** | Analytics |
+| **Widgets** | Order, product, customer and store statistics, orders and products charts, top products, inventory alerts, store overview, sync health |
 
-Each resource page includes sync action buttons in the header:
+Every resource, page and widget has its own switch in `config/shopify.php` under `filament.resources`, `filament.pages` and `filament.widgets`.
 
-**Products Page:**
-- **Sync Products** - Sync all products and variants
-- **Sync Inventory** - Sync inventory levels for all locations
-- **Sync All** - Sync both products and inventory
+### Several stores
 
-**Orders Page:**
-- **Sync Orders** - Sync all orders from Shopify
+- The **orders list** has a tab per store and opens on the store named in `SHOPIFY_SHOP_DOMAIN`; the stat cards under the tabs count that store alone. With a single store the page has no tabs.
+- The **Analytics page** shows one store at a time and never adds stores together.
+- Money is shown in the currency of the order; a store's currency is read from Shopify during the order and product syncs.
 
-**Customers Page:**
-- **Sync Customers** - Sync all customers from Shopify
+### Languages
 
-All sync actions show a confirmation modal and display the count of synced items upon completion.
-
-### 📦 Collections
-
-Full CRUD for Shopify collections with bi-directional sync:
-
-**Features:**
-- ✅ **Sync from Shopify** - Import all Smart and Custom collections
-- ✅ **Create Collections** - Create new custom collections locally
-- ✅ **Edit Collections** - Update title, description, handle, image
-- ✅ **Manage Products** - Add/remove products from collections
-- ✅ **Push to Shopify** - Sync local changes to Shopify (with confirmation)
-- ✅ **Image Upload** - Upload local images or use external URLs
-- ✅ **Smart Rules Display** - Human-readable rule formatting (e.g., "Tag equals paintglow")
-- ✅ **Product Previews** - Visual grid of products in collection
-
-**Sync Command:**
+Every text of the panel (navigation, labels, columns, filters, buttons, confirmation windows, notifications) ships in **English, Georgian and Russian** and follows the application's locale. A language without a file reads English.
 
 ```bash
-# Sync all collections from Shopify
-php artisan shopify:sync:collections
-
-# Sync for specific store
-php artisan shopify:sync:collections --store=your-store.myshopify.com
+# Only if you want to change the wording
+php artisan vendor:publish --tag=shopify-lang
 ```
 
-**Collection Types:**
-- **Smart Collections** - Auto-populated based on rules (read-only, synced from Shopify)
-- **Custom Collections** - Manually curated product lists (full CRUD)
+The package's own files are read without publishing anything; lines you put in `lang/vendor/shopify/{locale}/` replace the package's.
 
-**Push to Shopify:**
+### On a phone
 
-When editing a collection, use the "Push to Shopify" button to:
-1. Create new collection in Shopify (if not yet synced)
-2. Update existing collection details
-3. Sync products to the Shopify collection
+Below the `md` width each list keeps its main columns and hides the secondary ones, so a row stays on one screen.
 
-**Image Requirements for Shopify:**
-- Must be a publicly accessible URL (https://)
-- Local uploads work locally but won't sync to Shopify
-- Supported formats: PNG, JPG, WEBP, GIF
+### Stores page
 
-**Filament Resource Features:**
-- Collection list with images, type badges, product counts
-- View page with product grid and smart rules
-- Edit page with product multi-select
-- Products relation manager for add/remove
+- Add a store by hand (domain, access token, scopes), edit it, rotate its token, activate or deactivate it, delete it.
+- **Test Connection** checks the credentials with one light API call and stores the shop's currency.
+- Sync buttons for products, orders, customers or everything.
+- Tokens are encrypted at rest.
 
-### 🔐 Roles & Permissions
+A store's mode is `oauth` (installed through the OAuth flow) or `token` (added by hand).
 
-Built-in role-based access control for multi-user environments:
+### Sync buttons
 
-**Default Roles:**
+- **Products**: Sync Products, Sync Inventory, Sync All.
+- **Orders**: Sync Orders.
+- **Customers**: Sync Customers.
 
-| Role | Description |
-|------|-------------|
-| **Super Admin** | Full access to all features and settings |
-| **Store Manager** | Full access to assigned stores |
-| **Product Manager** | Manage products and inventory |
-| **Order Manager** | Manage orders and customers |
-| **Viewer** | Read-only access (default for new users) |
+Each asks for confirmation and reports how many records it synced.
 
-**Permission Groups:**
-- `stores.*` - View, create, edit, delete stores
-- `products.*` - View, create, edit, delete, push, pull products
-- `orders.*` - View, edit, delete orders
-- `draft_orders.*` - View, create, edit, delete draft orders
-- `fulfillments.*` - View fulfillments
-- `customers.*` - View, edit, delete customers
-- `collections.*` - View, create, edit, delete collections
-- `discounts.*` - View, create, edit, delete discounts
-- `metafields.*` - View, create, edit, delete metafields
-- `analytics.*` - View the analytics dashboard
-- `inventory.*` - View, edit inventory
-- `sync.*` - Run sync, view logs
-- `settings.*` - Manage roles, permissions, users
+### Filtered order summary
 
-> Every Filament resource and the Analytics page enforce these via `hasShopifyPermission()`.
-> Apps whose User model does **not** implement that method keep full access (backward compatible).
+With a filter applied on the orders list, a summary bar shows:
 
-**Setup:**
+| Metric | Description |
+|---|---|
+| **Filtered Orders** | Count of orders matching the filters |
+| **Total Revenue** | Sum of their totals |
+| **Average Order** | Average order value |
+| **% of All Orders** | Their share of all orders |
+
+### Collections
+
+- Pull smart and custom collections from Shopify.
+- Create and edit custom collections locally (title, description, handle, image), add and remove their products.
+- **Push to Shopify** creates the collection there if it is new, updates it otherwise, and sends its products.
+- Smart collections are read-only; their rules are shown in plain words (e.g. "Tag equals paintglow").
+- An image has to be a public `https://` address to reach Shopify; a local upload stays local.
+
+### Sync Health widget
+
+The latest sync run per entity per store, refreshed every 60 seconds:
+
+| Column | Description |
+|---|---|
+| Store | Shop domain |
+| Entity | products, orders, customers, inventory, collections, discounts, draft orders, fulfillments, metafields |
+| Status | running, completed, failed |
+| Records | What the run counted |
+| Duration | Time taken |
+| Errors | Error count or ✓ |
+| Last Sync | Time of the run |
+
+### Roles and permissions
 
 ```bash
-# Run the roles migration
-php artisan migrate
-
-# Seed default roles and permissions (optional)
 php artisan db:seed --class="LaravelShopifySdk\\Database\\Seeders\\ShopifyRolesAndPermissionsSeeder"
-
-# Assign Super Admin role to a user
 php artisan shopify:assign-admin your-email@example.com
 ```
-
-**Add to your User model:**
 
 ```php
 use LaravelShopifySdk\Traits\HasShopifyRoles;
@@ -1033,397 +654,136 @@ class User extends Authenticatable
 }
 ```
 
-**Usage in code:**
+| Role | Description |
+|---|---|
+| **Super Admin** | Full access to all features and settings |
+| **Store Manager** | Full access to assigned stores |
+| **Product Manager** | Manage products, collections and inventory |
+| **Order Manager** | Manage orders, fulfillments and customers |
+| **Marketing Manager** | Manage discounts, collections and reports |
+| **Fulfillment Staff** | Process orders and fulfillments |
+| **Viewer** | Read-only access to all data |
+
+Permissions are grouped by area: `stores`, `products`, `collections`, `orders`, `draft_orders`, `fulfillments`, `customers`, `discounts`, `metafields`, `inventory`, `sync`, `logs`, `webhooks`, `reports`, `bulk` and `settings` (for example `products.view`, `products.edit`, `products.push`).
 
 ```php
-// Check permissions
-if ($user->hasShopifyPermission('products.edit')) {
-    // Can edit products
-}
-
-// Check roles
-if ($user->hasShopifyRole('super-admin')) {
-    // Is super admin
-}
-
-// Assign role
+$user->hasShopifyPermission('products.edit');
+$user->hasShopifyRole('super-admin');
 $user->assignShopifyRole('product-manager');
-
-// Check store access (for multi-store)
-if ($user->canAccessStore($store)) {
-    // Can access this store
-}
+$user->canAccessStore($store);
 ```
 
-**Filament Resources:**
-- **Roles** - Create/edit roles with permission checkboxes
-- **Permissions** - Manage individual permissions by group
+> Every resource and the Analytics page ask `hasShopifyPermission()`. An app whose User model does **not** have that method keeps full access, so you can leave the package's roles out and guard the panel with your own rules.
 
-### 🧪 Sandbox CRUD Mode (Testing)
-
-For testing UI flows, filtering, and relationships, enable Sandbox CRUD mode:
+### Sandbox CRUD mode (testing only)
 
 ```env
 SHOPIFY_TESTING_CRUD_ENABLED=true
 ```
 
-Or in config:
+Adds create, edit and delete to the mirrored products, orders and customers, with a warning badge in the forms and a raw payload editor. The changes are **local only** and never reach Shopify. Useful for trying out filters, relations and demo data.
 
-```php
-// config/shopify.php
-'filament' => [
-    'testing_crud_enabled' => env('SHOPIFY_TESTING_CRUD_ENABLED', false),
-],
+---
+
+## 📊 Rate limiting
+
+- **REST**: a bucket of 40 requests that empties at 2 per second; the client reads `X-Shopify-Shop-Api-Call-Limit` and slows down before the bucket is full.
+- **GraphQL**: 1000 cost points, restored at 50 per second; the client reads `extensions.cost` and throttles when the points run low.
+- **Retries**: 429 responses and 5xx errors are retried with exponential backoff; attempts and delays are set in `config/shopify.php` → `client`.
+
+## 🔖 API versioning
+
+The package defaults to `2026-04`; Shopify keeps a version stable for at least 12 months. To move on, change `SHOPIFY_API_VERSION`, read [Shopify's release notes](https://shopify.dev/docs/api/release-notes) and test before deploying. The version is one setting for the whole app; every store is called with it.
+
+---
+
+## 🆙 Upgrading
+
+### Within 2.x
+
+Nothing to change: run `composer update giorgigrdzelidze/laravel-shopify-sdk`. What each release adds is in [CHANGELOG.md](CHANGELOG.md).
+
+### From 1.x to 2.0
+
+- **Slug prefix.** Resources live at `/admin/shopify/orders`, `/admin/shopify/products` and so on, so they no longer collide with your own `/admin/orders`. Set `'slug_prefix' => null` to keep the v1 addresses.
+- **Labels from language files.** Republish them only if you had changed the wording: `php artisan vendor:publish --tag=shopify-lang`.
+- **Switches in the config.** Every resource, page and widget has one; User, Role and Permission are off by default.
+- **`ShopifyPanel::registerOn()`** replaces the manual registration of resources and widgets in your panel provider.
+
+```bash
+composer require giorgigrdzelidze/laravel-shopify-sdk:^2.0
+php artisan vendor:publish --tag=shopify-config --force
 ```
-
-**When enabled:**
-- Create/Edit/Delete actions appear for Products, Orders, Customers
-- ⚠️ **Sandbox Mode** warning badge displayed in forms
-- JSON payload editor available for raw data manipulation
-- Changes are **LOCAL ONLY** - they do NOT sync back to Shopify
-
-**Use cases:**
-- Testing Filament UI components
-- Developing custom filters and actions
-- Populating test data for demos
-- Debugging relationship queries
-
-### ⚡ Sync Action Buttons
-
-Each resource page includes sync action buttons in the header:
-
-**Products Page:**
-- **Sync Products** - Sync all products and variants
-- **Sync Inventory** - Sync inventory levels for all locations
-- **Sync All** - Sync both products and inventory
-
-**Orders Page:**
-- **Sync Orders** - Sync all orders from Shopify
-
-**Customers Page:**
-- **Sync Customers** - Sync all customers from Shopify
-
-All sync actions show a confirmation modal and display the count of synced items upon completion.
-
-### 📈 Filtered Order Summary
-
-When filters are applied on the Orders page, a summary bar appears showing:
-
-| Metric | Description |
-|--------|-------------|
-| **Filtered Orders** | Count of orders matching filters |
-| **Total Revenue** | Sum of filtered order totals |
-| **Average Order** | Average order value |
-| **% of Total** | Percentage of all orders |
-
-The summary bar uses color-coded cards with icons and only appears when filters are active.
-
-### 📊 Sync Health Widget
-
-Monitor sync status across all stores and entities:
-
-| Column | Description |
-|--------|-------------|
-| Store | Shop domain |
-| Entity | products, orders, customers, inventory |
-| Status | running, completed, failed |
-| Records | Count of synced items |
-| Duration | Time taken (ms/s/m) |
-| Errors | Error count or ✓ |
-| Last Sync | Timestamp with relative time |
-
-The widget shows the **latest sync run per entity per store** and auto-refreshes every 60 seconds.
 
 ---
 
 ## 🧪 Testing
 
-Run the test suite:
-
 ```bash
-cd packages/giorgigrdzelidze/laravel-shopify-sdk
 composer install
 vendor/bin/pest
 ```
 
-Or with PHPUnit:
+The suite runs on PHP 8.3 and 8.4 in CI and covers HMAC validation, the store repository, token encryption, the OAuth callback, rate limiting, the syncs, permission gating of the panel, store scoping, currencies and the translations.
+
+**Trying it against your own store**
 
 ```bash
-vendor/bin/phpunit
+# Install a development store through OAuth
+open "http://localhost:8000/shopify/install?shop=your-dev-store.myshopify.com"
+
+# Receive webhooks locally
+ngrok http 8000   # then register https://<your-ngrok-address>/shopify/webhooks in Shopify
+
+# Sync it
+php artisan shopify:sync:products --store=your-dev-store.myshopify.com
 ```
-
-### Test Coverage
-
-The package includes tests for:
-- HMAC validation (OAuth and webhooks)
-- Store repository operations
-- Token encryption
-- OAuth callback verification
-- Rate limiting behavior
 
 ---
 
 ## 🔒 Security
 
-### Credentials Storage
-- Access tokens are encrypted at rest using Laravel's encryption
-- Never log or expose access tokens
-- Webhook secrets are stored in configuration
-
-### HMAC Verification
-- OAuth callbacks verified with timing-safe comparison
-- Webhooks verified using `X-Shopify-Hmac-SHA256` header
-- Raw request body used for webhook verification
-
-### Best Practices
-- Use HTTPS for all endpoints
-- Rotate webhook secrets periodically
-- Monitor failed webhook verifications
-- Implement IP whitelisting if needed
+- Access tokens are encrypted at rest with Laravel's encryption and hidden from model output.
+- OAuth callbacks are verified with a timing-safe comparison.
+- Webhooks are verified against the raw request body and the `X-Shopify-Hmac-SHA256` header.
+- Use HTTPS for every endpoint and rotate the webhook secret from time to time.
 
 ---
 
 ## 🔧 Troubleshooting
 
-### OAuth Installation Fails
+**"Invalid HMAC signature" during OAuth install.** `SHOPIFY_CLIENT_SECRET` has to match the app, and the callback address has to be exactly the one configured in Shopify.
 
-**Issue**: "Invalid HMAC signature"
+**Webhooks return 401.** Check `SHOPIFY_WEBHOOK_SECRET`, and make sure no middleware reads or changes the request body before the package does.
 
-**Solution**: 
-- Verify `SHOPIFY_CLIENT_SECRET` matches your app settings
-- Ensure callback URL is exactly as configured in Shopify
-- Check for URL encoding issues
+**"No stores found to sync."** In single-store mode both `SHOPIFY_SHOP_DOMAIN` and `SHOPIFY_ACCESS_TOKEN` have to be set; in multi-store mode the store needs an active row (`php artisan shopify:sync:stores` lists them).
 
-### Webhook Verification Fails
+**A second store is never synced.** `SHOPIFY_SINGLE_STORE_ENABLED` is `true`: see [Several stores in one app](#-several-stores-in-one-app).
 
-**Issue**: Webhooks return 401
+**"The MAC is invalid" on any command.** A store's token was encrypted with another `APP_KEY`. Save the token again in the environment it is used in.
 
-**Solution**:
-- Verify `SHOPIFY_WEBHOOK_SECRET` is correct
-- Ensure raw request body is used (disable middleware that reads body)
-- Check webhook is registered with correct URL
+**A store stops answering after a day.** Its token came from the client credentials grant and has expired: run `shopify:setup --oauth --domain=…` again, and put it on a schedule.
 
-### Rate Limit Errors
-
-**Issue**: 429 responses despite throttling
-
-**Solution**:
-- Reduce `SHOPIFY_SYNC_CHUNK_SIZE`
-- Increase delays between sync runs
-- Use incremental syncs (`--since` flag)
-- Sync during off-peak hours
-
-### Sync Performance
-
-**Issue**: Syncs are slow
-
-**Solution**:
-- Use GraphQL instead of REST where possible
-- Enable queue processing (`--queue` flag)
-- Optimize chunk sizes
-- Add database indexes for common queries
-
----
-
-## 🧑‍💻 How to Test with Your Credentials
-
-### 1. Setup Environment
-
-```bash
-cp .env.example .env
-```
-
-Add your Shopify app credentials:
-
-```env
-SHOPIFY_CLIENT_ID=your-actual-client-id
-SHOPIFY_CLIENT_SECRET=your-actual-client-secret
-SHOPIFY_WEBHOOK_SECRET=your-actual-webhook-secret
-```
-
-### 2. Install a Test Store
-
-Visit:
-```
-http://localhost:8000/shopify/install?shop=your-dev-store.myshopify.com
-```
-
-### 3. Test Webhooks Locally
-
-Use ngrok to expose your local server:
-
-```bash
-ngrok http 8000
-```
-
-Register webhook with ngrok URL:
-```
-https://your-ngrok-url.ngrok.io/shopify/webhooks
-```
-
-Send test webhook from Shopify admin or use:
-
-```bash
-curl -X POST http://localhost:8000/shopify/webhooks \
-  -H "X-Shopify-Topic: products/create" \
-  -H "X-Shopify-Shop-Domain: your-store.myshopify.com" \
-  -H "X-Shopify-Hmac-SHA256: $(echo -n '{"id":123}' | openssl dgst -sha256 -hmac 'your-webhook-secret' -binary | base64)" \
-  -d '{"id":123}'
-```
-
-### 4. Test Sync Commands
-
-```bash
-# Sync products from your test store
-php artisan shopify:sync:products --store=your-dev-store.myshopify.com
-
-# View sync results
-php artisan shopify:sync:stores
-```
+**429 responses despite throttling.** Lower `SHOPIFY_SYNC_CHUNK_SIZE`, sync with `--since`, or move the sync to quieter hours.
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please ensure:
-- All tests pass
-- Code follows PSR-12 standards
-- PHPDoc is complete
-- README is updated for new features
-
----
+Contributions are welcome. Please keep the tests passing, follow PSR-12 and update the README and the CHANGELOG with what you add.
 
 ## 📄 License
 
-MIT License. See LICENSE file for details.
-
----
+MIT. See [LICENSE](LICENSE).
 
 ## 💬 Support
 
-For issues, questions, or feature requests, please open an issue on GitHub.
-
----
+Questions, problems and ideas: [open an issue](https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/issues).
 
 ## 📝 Changelog
 
-### 1.4.0 (2026-03-20)
-
-**New Features** 🚀
-
-- ✅ **Product Types CRUD** - Manage product types with Shopify sync
-- ✅ **Product Tags CRUD** - Manage product tags with Shopify sync
-- ✅ **Assign to Products** - Select products and assign types/tags directly to Shopify
-- ✅ **Rename on Shopify** - Rename types/tags across all products with one click
-- ✅ **Sync from Products** - Extract unique types/tags from existing products
-- ✅ **Sync Confirmation Dialogs** - All sync actions now require confirmation
-- ✅ **Immediate Variant Sync** - Variant sync now executes immediately
-- ✅ **Model Organization** - Models organized into Core, Commerce, Marketing subdirectories
-
-**New Filament Resources:**
-- ProductTypeResource - Manage product types with assign/rename actions
-- ProductTagResource - Manage product tags with assign/rename actions
-
-**New Models:**
-- ProductType - Store-aware product type management
-- ProductTag - Store-aware product tag management
-
-**New Services:**
-- ProductTypeService - Push types to Shopify, assign to products
-- ProductTagService - Push tags to Shopify, assign to products
-
-**Improvements:**
-- All sync actions now show confirmation dialogs
-- Variant sync executes immediately instead of waiting for product sync
-- Fixed Store type hints in VariantService
-- Auto-fill store_id when only one store exists
+Every release is described in [CHANGELOG.md](CHANGELOG.md) and on the [releases page](https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/releases).
 
 ---
 
-### 1.3.0 (2026-03-20)
-
-**New Features** 🚀
-
-- ✅ **Metafields Support** - Sync and manage product/collection/customer metafields
-- ✅ **Discounts & Price Rules** - Full CRUD for discount codes and automatic discounts
-- ✅ **Draft Orders** - Create, edit, send invoices, complete draft orders
-- ✅ **Fulfillments** - Track shipments, carriers, tracking numbers
-- ✅ **Push to Shopify** - Push discounts, draft orders, metafields to Shopify
-- ✅ **Enhanced Activity Logging** - All actions logged to ShopifyLog
-- ✅ **7 New Roles** - Marketing Manager, Fulfillment Staff added
-- ✅ **55+ Permissions** - Granular access control across all features
-- ✅ **New Navigation Groups** - Marketing, Operations, Reports
-- ✅ **4 New Sync Commands** - `shopify:sync:discounts`, `shopify:sync:draft-orders`, `shopify:sync:fulfillments`, `shopify:sync:metafields`
-
-**New Filament Resources:**
-- MetafieldResource - View/edit metafields by owner type
-- DiscountResource - Manage discount codes and price rules
-- DraftOrderResource - Create and manage draft orders
-- FulfillmentResource - Track order fulfillments
-
-**New Models:**
-- Metafield, MetafieldDefinition
-- Discount, DiscountCode
-- DraftOrder
-- Fulfillment, FulfillmentOrder, FulfillmentEvent
-
-### 1.2.0 (2026-03-20)
-
-**New Features** 🚀
-
-- ✅ **Collections Full CRUD** - Create, edit, delete collections with Shopify sync
-- ✅ **Collection Products** - Add/remove products from collections via relation manager
-- ✅ **Push to Shopify** - Sync local collections to Shopify with confirmation
-- ✅ **Collection Images** - Upload local images or use external URLs
-- ✅ **Smart Rules Display** - Human-readable formatting (e.g., "Tag equals paintglow")
-- ✅ **Product Images Sync** - Sync `featured_image_url` and `images` array from Shopify
-- ✅ **Roles & Permissions** - Built-in RBAC with 5 default roles and 27 permissions
-- ✅ **Role CRUD** - Filament resource for managing roles with permission checkboxes
-- ✅ **Permission CRUD** - Filament resource for managing permissions by group
-- ✅ **User Management** - Assign roles and store access to users
-- ✅ **HasShopifyRoles Trait** - Easy integration with your User model
-- ✅ **Store-level Access Control** - Restrict users to specific stores
-- ✅ **Super Admin Command** - `shopify:assign-admin` to assign admin role
-- ✅ **Product Image Lightbox** - Click to view full-size images in popup
-- ✅ **Checkbox Image Removal** - Visual selection for removing product images
-- ✅ **Pull from Shopify** - Sync individual products from edit page
-- ✅ **Variant Creation** - Create products with multiple variants
-
-### 1.1.0 (2026-03-19)
-
-**New Features** 🚀
-
-- ✅ `shopify:setup` command for easy store creation from .env
-- ✅ OAuth2 Client Credentials Grant support (2026+ Shopify apps)
-- ✅ Custom domain and currency fields for stores
-- ✅ Sync action buttons on Products, Orders, Customers pages
-- ✅ Filtered order summary cards with real-time statistics
-- ✅ Top Selling Products widget with star ratings
-- ✅ Inventory Alert widget for low stock items
-- ✅ Improved GraphQL query cost optimization
-
-### 1.0.0 (2026-03-16)
-
-**Initial Release** 🎉
-
-- ✅ OAuth Authorization Code Grant flow
-- ✅ Webhook verification and processing
-- ✅ GraphQL and REST API clients
-- ✅ Rate limiting and retry logic
-- ✅ Data mirroring for products, orders, customers, inventory
-- ✅ Artisan sync commands
-- ✅ Optional Filament v5 integration
-- ✅ Comprehensive test suite
-- ✅ Strict types across entire codebase
-- ✅ Complete PHPDoc coverage
-
----
-
-## 🌟 Credits
-
-Built with ❤️ for the Laravel and Shopify communities.
-
-**Powered by:**
-- [Laravel](https://laravel.com) (12 & 13)
-- [Shopify Admin API](https://shopify.dev/docs/api/admin)
-- [Filament v5](https://filamentphp.com) (optional)
+**Powered by** [Laravel](https://laravel.com) · [Shopify Admin API](https://shopify.dev/docs/api/admin) · [Filament v5](https://filamentphp.com)

@@ -18,6 +18,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use LaravelShopifySdk\Filament\NavigationGroup;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Marketing\Metafield;
 use LaravelShopifySdk\Models\Marketing\MetafieldDefinition;
 use LaravelShopifySdk\Models\Core\Store;
@@ -51,44 +52,44 @@ class MetafieldResource extends Resource
         return $schema
             ->columns(2)
             ->components([
-                Section::make('Metafield')
+                Section::make(Ui::t('Metafield'))
                     ->schema([
                         Select::make('store_id')
-                            ->label('Store')
+                            ->label(Ui::t('Store'))
                             ->options(Store::where('status', 'active')->pluck('shop_domain', 'id')->toArray())
                             ->required()
                             ->searchable(),
 
                         TextInput::make('namespace')
-                            ->label('Namespace')
+                            ->label(Ui::t('Namespace'))
                             ->required()
                             ->maxLength(255)
-                            ->helperText('e.g., custom, my_fields'),
+                            ->helperText(Ui::t('e.g., custom, my_fields')),
 
                         TextInput::make('key')
-                            ->label('Key')
+                            ->label(Ui::t('Key'))
                             ->required()
                             ->maxLength(255)
-                            ->helperText('e.g., color, size, material'),
+                            ->helperText(Ui::t('e.g., color, size, material')),
 
                         Select::make('type')
-                            ->label('Type')
-                            ->options(MetafieldDefinition::getMetafieldTypes())
+                            ->label(Ui::t('Type'))
+                            ->options(self::typeLabels())
                             ->required()
                             ->searchable(),
 
                         Select::make('owner_type')
-                            ->label('Owner Type')
-                            ->options(MetafieldDefinition::getOwnerTypes())
+                            ->label(Ui::t('Owner Type'))
+                            ->options(self::ownerTypeLabels())
                             ->required(),
 
                         TextInput::make('owner_id')
-                            ->label('Owner ID')
+                            ->label(Ui::t('Owner ID'))
                             ->required()
-                            ->helperText('Shopify GID of the owner'),
+                            ->helperText(Ui::t('Shopify GID of the owner')),
 
                         Textarea::make('value')
-                            ->label('Value')
+                            ->label(Ui::t('Value'))
                             ->required()
                             ->rows(3)
                             ->columnSpanFull(),
@@ -102,47 +103,51 @@ class MetafieldResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('full_key')
-                    ->label('Key')
+                    ->label(Ui::t('Key'))
                     ->searchable(['namespace', 'key'])
                     ->sortable(),
 
                 TextColumn::make('store.shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->toggleable(),
 
                 TextColumn::make('owner_type')
-                    ->label('Owner')
+                    ->label(Ui::t('Owner'))
                     ->badge()
-                    ->formatStateUsing(fn (string $state) => MetafieldDefinition::getOwnerTypes()[$state] ?? $state),
+                    ->formatStateUsing(fn (string $state) => self::ownerTypeLabels()[$state] ?? $state),
 
                 TextColumn::make('type')
-                    ->label('Type')
+                    ->label(Ui::t('Type'))
+                    ->visibleFrom('md')
                     ->badge()
                     ->color('gray'),
 
                 TextColumn::make('value')
-                    ->label('Value')
+                    ->label(Ui::t('Value'))
+                    ->visibleFrom('md')
                     ->limit(50)
                     ->tooltip(fn ($record) => $record->value),
 
                 TextColumn::make('updated_at')
-                    ->label('Updated')
+                    ->label(Ui::t('Updated'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('store_id')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->options(Store::pluck('shop_domain', 'id')->toArray()),
 
                 SelectFilter::make('owner_type')
-                    ->label('Owner Type')
-                    ->options(MetafieldDefinition::getOwnerTypes()),
+                    ->label(Ui::t('Owner Type'))
+                    ->options(self::ownerTypeLabels()),
 
                 SelectFilter::make('type')
-                    ->label('Type')
-                    ->options(MetafieldDefinition::getMetafieldTypes()),
+                    ->label(Ui::t('Type'))
+                    ->options(self::typeLabels()),
             ])
             ->actions([
                 ViewAction::make(),
@@ -153,6 +158,45 @@ class MetafieldResource extends Resource
                 DeleteBulkAction::make(),
             ])
             ->defaultSort('updated_at', 'desc');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function ownerTypeLabels(): array
+    {
+        return array_replace(MetafieldDefinition::getOwnerTypes(), [
+            'PRODUCT' => Ui::t('Product'),
+            'PRODUCTVARIANT' => Ui::t('Variant'),
+            'COLLECTION' => Ui::t('Collection'),
+            'CUSTOMER' => Ui::t('Customer'),
+            'ORDER' => Ui::t('Order'),
+            'SHOP' => Ui::t('Shop'),
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function typeLabels(): array
+    {
+        return array_replace(MetafieldDefinition::getMetafieldTypes(), [
+            'single_line_text_field' => Ui::t('Single Line Text'),
+            'multi_line_text_field' => Ui::t('Multi Line Text'),
+            'number_integer' => Ui::t('Integer'),
+            'number_decimal' => Ui::t('Decimal'),
+            'boolean' => Ui::t('Boolean'),
+            'date' => Ui::t('Date'),
+            'date_time' => Ui::t('Date & Time'),
+            'json' => 'JSON',
+            'color' => Ui::t('Color'),
+            'url' => 'URL',
+            'money' => Ui::t('Money'),
+            'rating' => Ui::t('Rating'),
+            'rich_text_field' => Ui::t('Rich Text'),
+            'file_reference' => Ui::t('File'),
+            'list.single_line_text_field' => Ui::t('List (Text)'),
+        ]);
     }
 
     public static function getPages(): array

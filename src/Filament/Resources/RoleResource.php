@@ -22,6 +22,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use LaravelShopifySdk\Filament\NavigationGroup;
 use LaravelShopifySdk\Filament\Resources\RoleResource\Pages;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Filament\Traits\HasShopifyPermissions;
 use LaravelShopifySdk\Models\Access\Permission;
 use LaravelShopifySdk\Models\Access\Role;
@@ -63,11 +64,11 @@ class RoleResource extends Resource
     {
         return $form
             ->components([
-                Section::make('Role Information')
+                Section::make(Ui::t('Role Information'))
                     ->icon('heroicon-o-shield-check')
                     ->schema([
                         TextInput::make('name')
-                            ->label('Role Name')
+                            ->label(Ui::t('Role Name'))
                             ->required()
                             ->maxLength(255)
                             ->live(onBlur: true)
@@ -77,35 +78,35 @@ class RoleResource extends Resource
                             ->columnSpan(1),
 
                         TextInput::make('slug')
-                            ->label('Slug')
+                            ->label(Ui::t('Slug'))
                             ->required()
                             ->maxLength(255)
                             ->unique(ignoreRecord: true)
                             ->columnSpan(1),
 
                         Textarea::make('description')
-                            ->label('Description')
+                            ->label(Ui::t('Description'))
                             ->rows(2)
                             ->columnSpanFull(),
 
                         Checkbox::make('is_default')
-                            ->label('Default role for new users')
-                            ->helperText('New users will automatically be assigned this role')
+                            ->label(Ui::t('Default role for new users'))
+                            ->helperText(Ui::t('New users will automatically be assigned this role'))
                             ->columnSpanFull(),
                     ])
                     ->columns(2)
                     ->columnSpanFull(),
 
-                Section::make('Permissions')
+                Section::make(Ui::t('Permissions'))
                     ->icon('heroicon-o-key')
-                    ->description('Select the permissions for this role')
+                    ->description(Ui::t('Select the permissions for this role'))
                     ->schema(function () {
                         $grouped = Permission::getGrouped();
                         $components = [];
 
                         foreach ($grouped as $group => $permissions) {
                             $components[] = CheckboxList::make('permissions')
-                                ->label(ucfirst($group ?: 'General'))
+                                ->label(self::groupLabel((string) $group))
                                 ->options($permissions)
                                 ->columns(2)
                                 ->bulkToggleable()
@@ -114,7 +115,7 @@ class RoleResource extends Resource
 
                         if (empty($components)) {
                             $components[] = CheckboxList::make('permissions')
-                                ->label('Permissions')
+                                ->label(Ui::t('Permissions'))
                                 ->options(Permission::pluck('name', 'slug')->toArray())
                                 ->columns(2)
                                 ->bulkToggleable()
@@ -128,38 +129,56 @@ class RoleResource extends Resource
             ]);
     }
 
+    protected static function groupLabel(string $group): string
+    {
+        return match ($group) {
+            '' => Ui::t('General'),
+            'stores' => Ui::t('Stores'),
+            'products' => Ui::t('Products'),
+            'orders' => Ui::t('Orders'),
+            'customers' => Ui::t('Customers'),
+            'inventory' => Ui::t('Inventory'),
+            'sync' => Ui::t('Sync'),
+            'settings' => Ui::t('Settings'),
+            default => ucfirst($group),
+        };
+    }
+
     public static function table(Table $table): Table
     {
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Role')
+                    ->label(Ui::t('Role'))
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('slug')
-                    ->label('Slug')
+                    ->label(Ui::t('Slug'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->color('gray'),
 
                 TextColumn::make('permissions_count')
-                    ->label('Permissions')
+                    ->label(Ui::t('Permissions'))
                     ->counts('permissions')
                     ->badge()
                     ->color('info'),
 
                 TextColumn::make('users_count')
-                    ->label('Users')
+                    ->label(Ui::t('Users'))
                     ->counts('users')
                     ->badge()
                     ->color('success'),
 
                 IconColumn::make('is_default')
-                    ->label('Default')
+                    ->label(Ui::t('Default'))
+                    ->visibleFrom('md')
                     ->boolean(),
 
                 TextColumn::make('created_at')
-                    ->label('Created')
+                    ->label(Ui::t('Created'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -173,8 +192,8 @@ class RoleResource extends Resource
                     ->before(function (Role $record) {
                         if ($record->slug === 'super-admin') {
                             Notification::make()
-                                ->title('Cannot Delete')
-                                ->body('The Super Admin role cannot be deleted.')
+                                ->title(Ui::t('Cannot Delete'))
+                                ->body(Ui::t('The Super Admin role cannot be deleted.'))
                                 ->danger()
                                 ->send();
                             return false;

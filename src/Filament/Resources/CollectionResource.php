@@ -24,6 +24,7 @@ use Illuminate\Support\HtmlString;
 use LaravelShopifySdk\Filament\NavigationGroup;
 use LaravelShopifySdk\Filament\NavigationIcon;
 use LaravelShopifySdk\Filament\Resources\CollectionResource\Pages;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Filament\Traits\HasShopifyPermissions;
 use LaravelShopifySdk\Models\Core\Collection;
 use LaravelShopifySdk\Models\Core\Product;
@@ -56,11 +57,11 @@ class CollectionResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Collection Details')
+                Section::make(Ui::t('Collection Details'))
                     ->icon('heroicon-o-rectangle-stack')
                     ->schema([
                         Select::make('store_id')
-                            ->label('Store')
+                            ->label(Ui::t('Store'))
                             ->options(Store::pluck('shop_domain', 'id')->toArray())
                             ->required()
                             ->searchable()
@@ -68,7 +69,7 @@ class CollectionResource extends Resource
                             ->columnSpanFull(),
 
                         Placeholder::make('image_preview')
-                            ->label('Collection Image')
+                            ->label(Ui::t('Collection Image'))
                             ->content(function (?Collection $record) {
                                 if (!$record || !$record->image_url) {
                                     return new HtmlString(
@@ -76,7 +77,7 @@ class CollectionResource extends Resource
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#9ca3af" style="width: 48px; height: 48px;">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
                                             </svg>
-                                            <span style="color: #6b7280; font-size: 14px;">No image</span>
+                                            <span style="color: #6b7280; font-size: 14px;">' . e(Ui::t('No image')) . '</span>
                                         </div>'
                                     );
                                 }
@@ -91,63 +92,63 @@ class CollectionResource extends Resource
                             ->columnSpanFull(),
 
                         \Filament\Forms\Components\Toggle::make('remove_image')
-                            ->label('Remove Image')
+                            ->label(Ui::t('Remove Image'))
                             ->offIcon('heroicon-o-trash')
                             ->onIcon('heroicon-o-check')
                             ->onColor('danger')
                             ->visible(fn (?Collection $record) => $record?->image_url)
-                            ->helperText('Toggle on and save to remove the image')
+                            ->helperText(Ui::t('Toggle on and save to remove the image'))
                             ->columnSpanFull(),
 
                         TextInput::make('title')
-                            ->label('Title')
+                            ->label(Ui::t('Title'))
                             ->required()
                             ->maxLength(255)
                             ->columnSpan(1),
 
                         TextInput::make('handle')
-                            ->label('Handle')
-                            ->helperText('URL-friendly name (auto-generated if empty)')
+                            ->label(Ui::t('Handle'))
+                            ->helperText(Ui::t('URL-friendly name (auto-generated if empty)'))
                             ->maxLength(255)
                             ->columnSpan(1),
 
                         Select::make('collection_type')
-                            ->label('Type')
+                            ->label(Ui::t('Type'))
                             ->options([
-                                'custom' => 'Custom Collection',
+                                'custom' => Ui::t('Custom Collection'),
                             ])
                             ->default('custom')
                             ->disabled()
-                            ->helperText('Only custom collections can be created via API')
+                            ->helperText(Ui::t('Only custom collections can be created via API'))
                             ->columnSpan(1),
 
                         TextInput::make('products_count')
-                            ->label('Products')
+                            ->label(Ui::t('Products'))
                             ->disabled()
                             ->visible(fn (?Collection $record) => $record)
                             ->columnSpan(1),
 
                         Textarea::make('description')
-                            ->label('Description')
+                            ->label(Ui::t('Description'))
                             ->rows(3)
                             ->columnSpanFull(),
 
                         \Filament\Forms\Components\FileUpload::make('image_upload')
-                            ->label('Upload Image')
+                            ->label(Ui::t('Upload Image'))
                             ->disk('public')
                             ->directory('collections')
                             ->acceptedFileTypes(['image/*'])
-                            ->helperText('Upload an image file')
+                            ->helperText(Ui::t('Upload an image file'))
                             ->columnSpanFull(),
 
                         TextInput::make('image_url')
-                            ->label('Or Image URL')
+                            ->label(Ui::t('Or Image URL'))
                             ->placeholder('https://example.com/image.jpg')
-                            ->helperText('Enter a URL or leave empty if uploading')
+                            ->helperText(Ui::t('Enter a URL or leave empty if uploading'))
                             ->columnSpanFull(),
 
                         Select::make('product_ids')
-                            ->label('Products')
+                            ->label(Ui::t('Products'))
                             ->multiple()
                             ->searchable()
                             ->preload()
@@ -162,18 +163,18 @@ class CollectionResource extends Resource
                             })
                             ->default(fn (?Collection $record) => $record?->products()->pluck('shopify_products.id')->toArray() ?? [])
                             ->visible(fn (?Collection $record) => $record === null || $record->isCustomCollection())
-                            ->helperText('Select products to include in this collection (custom collections only)')
+                            ->helperText(Ui::t('Select products to include in this collection (custom collections only)'))
                             ->columnSpanFull(),
 
                         Placeholder::make('shopify_link')
-                            ->label('Shopify Admin')
+                            ->label(Ui::t('Shopify Admin'))
                             ->visible(fn (?Collection $record) => $record?->shopify_id)
                             ->content(function (?Collection $record) {
                                 if (!$record) return '';
                                 $url = $record->getShopifyAdminUrl();
                                 return new HtmlString(
                                     '<a href="' . $url . '" target="_blank" class="text-primary-600 hover:underline">
-                                        Open in Shopify →
+                                        ' . e(Ui::t('Open in Shopify →')) . '
                                     </a>'
                                 );
                             })
@@ -182,45 +183,46 @@ class CollectionResource extends Resource
                     ->columns(2)
                     ->columnSpanFull(),
 
-                Section::make('Smart Collection Rules')
+                Section::make(Ui::t('Smart Collection Rules'))
                     ->icon('heroicon-o-funnel')
                     ->schema([
                         Placeholder::make('rules_display')
-                            ->label('')
+                            ->label(Ui::t('Smart Collection Rules'))
+                            ->hiddenLabel()
                             ->content(function (?Collection $record) {
                                 if (!$record || !$record->isSmartCollection() || empty($record->rules)) {
-                                    return 'No rules defined';
+                                    return Ui::t('No rules defined');
                                 }
 
                                 // Human-readable column names
                                 $columnLabels = [
-                                    'TAG' => 'Tag',
-                                    'TITLE' => 'Title',
-                                    'TYPE' => 'Product Type',
-                                    'VENDOR' => 'Vendor',
-                                    'VARIANT_PRICE' => 'Price',
-                                    'VARIANT_COMPARE_AT_PRICE' => 'Compare at Price',
-                                    'VARIANT_WEIGHT' => 'Weight',
-                                    'VARIANT_INVENTORY' => 'Inventory',
-                                    'VARIANT_TITLE' => 'Variant Title',
-                                    'IS_PRICE_REDUCED' => 'On Sale',
+                                    'TAG' => Ui::t('Tag'),
+                                    'TITLE' => Ui::t('Title'),
+                                    'TYPE' => Ui::t('Product Type'),
+                                    'VENDOR' => Ui::t('Vendor'),
+                                    'VARIANT_PRICE' => Ui::t('Price'),
+                                    'VARIANT_COMPARE_AT_PRICE' => Ui::t('Compare at Price'),
+                                    'VARIANT_WEIGHT' => Ui::t('Weight'),
+                                    'VARIANT_INVENTORY' => Ui::t('Inventory'),
+                                    'VARIANT_TITLE' => Ui::t('Variant Title'),
+                                    'IS_PRICE_REDUCED' => Ui::t('On Sale'),
                                 ];
 
                                 // Human-readable relations
                                 $relationLabels = [
-                                    'EQUALS' => 'equals',
-                                    'NOT_EQUALS' => 'does not equal',
-                                    'GREATER_THAN' => 'is greater than',
-                                    'LESS_THAN' => 'is less than',
-                                    'STARTS_WITH' => 'starts with',
-                                    'ENDS_WITH' => 'ends with',
-                                    'CONTAINS' => 'contains',
-                                    'NOT_CONTAINS' => 'does not contain',
+                                    'EQUALS' => Ui::t('equals'),
+                                    'NOT_EQUALS' => Ui::t('does not equal'),
+                                    'GREATER_THAN' => Ui::t('is greater than'),
+                                    'LESS_THAN' => Ui::t('is less than'),
+                                    'STARTS_WITH' => Ui::t('starts with'),
+                                    'ENDS_WITH' => Ui::t('ends with'),
+                                    'CONTAINS' => Ui::t('contains'),
+                                    'NOT_CONTAINS' => Ui::t('does not contain'),
                                 ];
 
                                 $html = '<div style="display: flex; flex-direction: column; gap: 8px;">';
                                 foreach ($record->rules as $rule) {
-                                    $column = $rule['column'] ?? 'Unknown';
+                                    $column = $rule['column'] ?? Ui::t('Unknown');
                                     $relation = $rule['relation'] ?? '';
                                     $condition = $rule['condition'] ?? '';
 
@@ -243,11 +245,12 @@ class CollectionResource extends Resource
                     ->collapsible()
                     ->columnSpanFull(),
 
-                Section::make(fn (?Collection $record) => 'Products in Collection (' . ($record?->products_count ?? 0) . ')')
+                Section::make(fn (?Collection $record) => Ui::t('Products in Collection (:count)', ['count' => $record?->products_count ?? 0]))
                     ->icon('heroicon-o-cube')
                     ->schema([
                         Placeholder::make('products_list')
-                            ->label('')
+                            ->label(Ui::t('Products'))
+                            ->hiddenLabel()
                             ->content(function (?Collection $record) {
                                 if (!$record) return '';
 
@@ -259,7 +262,7 @@ class CollectionResource extends Resource
                                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 48px; height: 48px; margin: 0 auto 12px;">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0-3-3m3 3 3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
                                             </svg>
-                                            <p style="font-weight: 500;">No products in this collection</p>
+                                            <p style="font-weight: 500;">' . e(Ui::t('No products in this collection')) . '</p>
                                         </div>'
                                     );
                                 }
@@ -291,7 +294,7 @@ class CollectionResource extends Resource
                                 if ($record->products_count > 24) {
                                     $remaining = $record->products_count - 24;
                                     $html .= '<div style="text-align: center; margin-top: 16px; padding: 12px; background: #f3f4f6; border-radius: 8px; color: #6b7280;">
-                                                <span style="font-weight: 500;">+' . $remaining . ' more products</span> in this collection
+                                                ' . Ui::t(':more in this collection', ['more' => '<span style="font-weight: 500;">' . e(Ui::t('+:count more products', ['count' => $remaining])) . '</span>']) . '
                                               </div>';
                                 }
 
@@ -320,56 +323,64 @@ class CollectionResource extends Resource
                     ->html(),
 
                 TextColumn::make('title')
-                    ->label('Collection')
+                    ->label(Ui::t('Collection'))
                     ->searchable()
                     ->sortable()
                     ->description(fn (Collection $record) => $record->handle),
 
                 TextColumn::make('store.shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->toggleable(),
 
                 TextColumn::make('collection_type')
-                    ->label('Type')
+                    ->label(Ui::t('Type'))
+                    ->visibleFrom('md')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'smart' => 'info',
                         'custom' => 'success',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn (string $state): string => ucfirst($state)),
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'smart' => Ui::t('Smart'),
+                        'custom' => Ui::t('Custom'),
+                        default => ucfirst($state),
+                    }),
 
                 TextColumn::make('products_count')
-                    ->label('Products')
+                    ->label(Ui::t('Products'))
                     ->numeric()
                     ->sortable()
                     ->badge()
                     ->color('gray'),
 
                 TextColumn::make('published_at')
-                    ->label('Published')
+                    ->label(Ui::t('Published'))
+                    ->visibleFrom('md')
                     ->dateTime('M d, Y')
                     ->sortable()
                     ->toggleable(),
 
                 TextColumn::make('updated_at')
-                    ->label('Updated')
+                    ->label(Ui::t('Updated'))
+                    ->visibleFrom('md')
                     ->dateTime('M d, Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('store_id')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->options(Store::pluck('shop_domain', 'id')->toArray())
                     ->searchable(),
 
                 SelectFilter::make('collection_type')
-                    ->label('Type')
+                    ->label(Ui::t('Type'))
                     ->options([
-                        'smart' => 'Smart Collection',
-                        'custom' => 'Custom Collection',
+                        'smart' => Ui::t('Smart Collection'),
+                        'custom' => Ui::t('Custom Collection'),
                     ]),
             ])
             ->actions([

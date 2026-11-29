@@ -9,6 +9,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Str;
 use LaravelShopifySdk\Filament\Resources\CollectionResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 
 class CreateCollection extends CreateRecord
@@ -57,7 +58,7 @@ class CreateCollection extends CreateRecord
 
         if (!$store) {
             Notification::make()
-                ->title('Store not found')
+                ->title(Ui::t('Store not found'))
                 ->danger()
                 ->send();
             return;
@@ -105,7 +106,7 @@ class CreateCollection extends CreateRecord
                     ->join(', ');
 
                 Notification::make()
-                    ->title('Shopify Error')
+                    ->title(Ui::t('Shopify Error'))
                     ->body($errors)
                     ->danger()
                     ->send();
@@ -118,14 +119,14 @@ class CreateCollection extends CreateRecord
                 $collection->update(['shopify_id' => $shopifyId]);
 
                 Notification::make()
-                    ->title('Collection Created')
-                    ->body('Collection pushed to Shopify successfully!')
+                    ->title(Ui::t('Collection Created'))
+                    ->body(Ui::t('Collection pushed to Shopify successfully!'))
                     ->success()
                     ->send();
             }
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Error')
+                ->title(Ui::t('Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();

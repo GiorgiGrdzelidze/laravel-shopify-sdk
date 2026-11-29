@@ -19,6 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use LaravelShopifySdk\Filament\NavigationGroup;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Marketing\Discount;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Filament\Concerns\HasShopifyLabels;
@@ -51,94 +52,94 @@ class DiscountResource extends Resource
         return $schema
             ->columns(2)
             ->components([
-                Section::make('Discount Details')
+                Section::make(Ui::t('Discount Details'))
                     ->schema([
                         Select::make('store_id')
-                            ->label('Store')
+                            ->label(Ui::t('Store'))
                             ->options(Store::pluck('shop_domain', 'id')->toArray())
                             ->required()
                             ->searchable()
                             ->columnSpanFull(),
 
                         TextInput::make('title')
-                            ->label('Title')
+                            ->label(Ui::t('Title'))
                             ->required()
                             ->maxLength(255)
                             ->columnSpanFull(),
 
                         Select::make('value_type')
-                            ->label('Discount Type')
+                            ->label(Ui::t('Discount Type'))
                             ->options([
-                                'percentage' => 'Percentage',
-                                'fixed_amount' => 'Fixed Amount',
+                                'percentage' => Ui::t('Percentage'),
+                                'fixed_amount' => Ui::t('Fixed Amount'),
                             ])
                             ->required(),
 
                         TextInput::make('value')
-                            ->label('Value')
+                            ->label(Ui::t('Value'))
                             ->numeric()
                             ->required()
                             ->suffix(fn ($get) => $get('value_type') === 'percentage' ? '%' : '$'),
 
                         Select::make('target_type')
-                            ->label('Applies To')
+                            ->label(Ui::t('Applies To'))
                             ->options([
-                                'line_item' => 'Line Items',
-                                'shipping_line' => 'Shipping',
+                                'line_item' => Ui::t('Line Items'),
+                                'shipping_line' => Ui::t('Shipping'),
                             ])
                             ->default('line_item')
                             ->required(),
 
                         Select::make('target_selection')
-                            ->label('Target Selection')
+                            ->label(Ui::t('Target Selection'))
                             ->options([
-                                'all' => 'All Items',
-                                'entitled' => 'Specific Items',
+                                'all' => Ui::t('All Items'),
+                                'entitled' => Ui::t('Specific Items'),
                             ])
                             ->default('all')
                             ->required(),
 
                         Select::make('customer_selection')
-                            ->label('Customer Eligibility')
+                            ->label(Ui::t('Customer Eligibility'))
                             ->options([
-                                'all' => 'All Customers',
-                                'prerequisite' => 'Specific Customers',
+                                'all' => Ui::t('All Customers'),
+                                'prerequisite' => Ui::t('Specific Customers'),
                             ])
                             ->default('all')
                             ->required(),
 
                         Select::make('allocation_method')
-                            ->label('Allocation Method')
+                            ->label(Ui::t('Allocation Method'))
                             ->options([
-                                'across' => 'Across All Items',
-                                'each' => 'Each Item',
+                                'across' => Ui::t('Across All Items'),
+                                'each' => Ui::t('Each Item'),
                             ])
                             ->default('across')
                             ->required(),
                     ])
                     ->columns(2),
 
-                Section::make('Usage Limits')
+                Section::make(Ui::t('Usage Limits'))
                     ->schema([
                         TextInput::make('usage_limit')
-                            ->label('Total Usage Limit')
+                            ->label(Ui::t('Total Usage Limit'))
                             ->numeric()
                             ->nullable()
-                            ->helperText('Leave empty for unlimited'),
+                            ->helperText(Ui::t('Leave empty for unlimited')),
 
                         Toggle::make('once_per_customer')
-                            ->label('Limit to one use per customer'),
+                            ->label(Ui::t('Limit to one use per customer')),
                     ])
                     ->columns(2),
 
-                Section::make('Active Dates')
+                Section::make(Ui::t('Active Dates'))
                     ->schema([
                         DateTimePicker::make('starts_at')
-                            ->label('Start Date')
+                            ->label(Ui::t('Start Date'))
                             ->nullable(),
 
                         DateTimePicker::make('ends_at')
-                            ->label('End Date')
+                            ->label(Ui::t('End Date'))
                             ->nullable(),
                     ])
                     ->columns(2),
@@ -150,28 +151,40 @@ class DiscountResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('title')
-                    ->label('Discount')
+                    ->label(Ui::t('Discount'))
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('store.shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->toggleable(),
 
                 TextColumn::make('formatted_value')
-                    ->label('Value')
+                    ->label(Ui::t('Value'))
                     ->badge()
                     ->color('success'),
 
                 TextColumn::make('value_type')
-                    ->label('Type')
+                    ->label(Ui::t('Type'))
+                    ->visibleFrom('md')
                     ->badge()
-                    ->formatStateUsing(fn (string $state) => ucfirst(str_replace('_', ' ', $state))),
+                    ->formatStateUsing(fn (string $state) => match ($state) {
+                        'percentage' => Ui::t('Percentage'),
+                        'fixed_amount' => Ui::t('Fixed amount'),
+                        default => ucfirst(str_replace('_', ' ', $state)),
+                    }),
 
                 TextColumn::make('status')
-                    ->label('Status')
+                    ->label(Ui::t('Status'))
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'active' => Ui::t('Active'),
+                        'scheduled' => Ui::t('Scheduled'),
+                        'expired' => Ui::t('Expired'),
+                        default => $state,
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'active' => 'success',
                         'scheduled' => 'warning',
@@ -180,32 +193,35 @@ class DiscountResource extends Resource
                     }),
 
                 TextColumn::make('discountCodes_count')
-                    ->label('Codes')
+                    ->label(Ui::t('Codes'))
+                    ->visibleFrom('md')
                     ->counts('discountCodes')
                     ->badge(),
 
                 TextColumn::make('starts_at')
-                    ->label('Starts')
+                    ->label(Ui::t('Starts'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(),
 
                 TextColumn::make('ends_at')
-                    ->label('Ends')
+                    ->label(Ui::t('Ends'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('store_id')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->options(Store::pluck('shop_domain', 'id')->toArray()),
 
                 SelectFilter::make('value_type')
-                    ->label('Type')
+                    ->label(Ui::t('Type'))
                     ->options([
-                        'percentage' => 'Percentage',
-                        'fixed_amount' => 'Fixed Amount',
+                        'percentage' => Ui::t('Percentage'),
+                        'fixed_amount' => Ui::t('Fixed Amount'),
                     ]),
             ])
             ->actions([

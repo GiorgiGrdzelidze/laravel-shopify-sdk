@@ -7,6 +7,7 @@ namespace LaravelShopifySdk\Filament\Widgets;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Helpers\CurrencyHelper;
 use LaravelShopifySdk\Models\Core\Customer;
 use LaravelShopifySdk\Models\Orders\Order;
@@ -41,28 +42,28 @@ class ShopifyStatsWidget extends BaseWidget
         });
 
         return [
-            Stat::make('Active Stores', $stats['active_stores'])
-                ->description('Connected Shopify stores')
+            Stat::make(Ui::t('Active Stores'), $stats['active_stores'])
+                ->description(Ui::t('Connected Shopify stores'))
                 ->descriptionIcon('heroicon-m-building-storefront')
                 ->color('success'),
 
-            Stat::make('Total Products', number_format($stats['total_products']))
-                ->description('Synced from Shopify')
+            Stat::make(Ui::t('Total Products'), number_format($stats['total_products']))
+                ->description(Ui::t('Synced from Shopify'))
                 ->descriptionIcon('heroicon-m-cube')
                 ->color('info'),
 
-            Stat::make('Total Orders', number_format($stats['total_orders']))
-                ->description($stats['orders_today'] . ' today')
+            Stat::make(Ui::t('Total Orders'), number_format($stats['total_orders']))
+                ->description(Ui::t(':count today', ['count' => $stats['orders_today']]))
                 ->descriptionIcon('heroicon-m-shopping-cart')
                 ->color('warning'),
 
-            Stat::make('Total Customers', number_format($stats['total_customers']))
-                ->description('Unique customers')
+            Stat::make(Ui::t('Total Customers'), number_format($stats['total_customers']))
+                ->description(Ui::t('Unique customers'))
                 ->descriptionIcon('heroicon-m-users')
                 ->color('primary'),
 
-            Stat::make('Total Revenue', CurrencyHelper::format($stats['total_revenue'], $currency))
-                ->description(CurrencyHelper::format($stats['revenue_today'], $currency) . ' today')
+            Stat::make(Ui::t('Total Revenue'), CurrencyHelper::format($stats['total_revenue'], $currency))
+                ->description(Ui::t(':amount today', ['amount' => CurrencyHelper::format($stats['revenue_today'], $currency)]))
                 ->descriptionIcon('heroicon-m-currency-dollar')
                 ->color('success'),
         ];

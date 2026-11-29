@@ -9,6 +9,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use LaravelShopifySdk\Clients\GraphQLClient;
 use LaravelShopifySdk\Filament\Resources\DiscountResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Sync\ShopifyLog;
 
 class EditDiscount extends EditRecord
@@ -19,23 +20,23 @@ class EditDiscount extends EditRecord
     {
         return [
             Actions\Action::make('push_to_shopify')
-                ->label('Push to Shopify')
+                ->label(Ui::t('Push to Shopify'))
                 ->icon('heroicon-o-cloud-arrow-up')
                 ->color('success')
                 ->visible(fn () => empty($this->record->shopify_id))
                 ->requiresConfirmation()
-                ->modalHeading('Push to Shopify')
-                ->modalDescription('This will create the discount in Shopify. Continue?')
+                ->modalHeading(Ui::t('Push to Shopify'))
+                ->modalDescription(Ui::t('This will create the discount in Shopify. Continue?'))
                 ->action(fn () => $this->createInShopify()),
 
             Actions\Action::make('update_in_shopify')
-                ->label('Update in Shopify')
+                ->label(Ui::t('Update in Shopify'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
                 ->visible(fn () => !empty($this->record->shopify_id))
                 ->requiresConfirmation()
-                ->modalHeading('Update in Shopify')
-                ->modalDescription('This will update the discount in Shopify with local changes. Continue?')
+                ->modalHeading(Ui::t('Update in Shopify'))
+                ->modalDescription(Ui::t('This will update the discount in Shopify with local changes. Continue?'))
                 ->action(fn () => $this->updateInShopify()),
 
             Actions\DeleteAction::make(),
@@ -49,8 +50,8 @@ class EditDiscount extends EditRecord
 
         if (!$store) {
             Notification::make()
-                ->title('Error')
-                ->body('No store associated with this discount.')
+                ->title(Ui::t('Error'))
+                ->body(Ui::t('No store associated with this discount.'))
                 ->danger()
                 ->send();
             return;
@@ -112,14 +113,14 @@ class EditDiscount extends EditRecord
                 );
 
                 Notification::make()
-                    ->title('Pushed to Shopify')
-                    ->body('Discount has been created in Shopify.')
+                    ->title(Ui::t('Pushed to Shopify'))
+                    ->body(Ui::t('Discount has been created in Shopify.'))
                     ->success()
                     ->send();
             }
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -133,8 +134,8 @@ class EditDiscount extends EditRecord
 
         if (!$store) {
             Notification::make()
-                ->title('Error')
-                ->body('No store associated with this discount.')
+                ->title(Ui::t('Error'))
+                ->body(Ui::t('No store associated with this discount.'))
                 ->danger()
                 ->send();
             return;
@@ -193,13 +194,13 @@ class EditDiscount extends EditRecord
             );
 
             Notification::make()
-                ->title('Updated in Shopify')
-                ->body('Discount has been updated in Shopify.')
+                ->title(Ui::t('Updated in Shopify'))
+                ->body(Ui::t('Discount has been updated in Shopify.'))
                 ->success()
                 ->send();
         } catch (\Exception $e) {
             Notification::make()
-                ->title('Shopify Error')
+                ->title(Ui::t('Shopify Error'))
                 ->body($e->getMessage())
                 ->danger()
                 ->send();

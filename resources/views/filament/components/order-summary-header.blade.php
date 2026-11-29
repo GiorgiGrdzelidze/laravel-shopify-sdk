@@ -2,6 +2,7 @@
     use LaravelShopifySdk\Models\Orders\Order;
     use LaravelShopifySdk\Models\Core\Store;
     use LaravelShopifySdk\Helpers\CurrencyHelper;
+    use LaravelShopifySdk\Filament\Support\Ui;
 
 
     // Get current table filters from Livewire component
@@ -85,7 +86,7 @@
                 </svg>
             </div>
             <div>
-                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">Filtered Orders</p>
+                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">{{ Ui::t('Filtered Orders') }}</p>
                 <p style="font-size: 18px; font-weight: 700; color: #2563eb; margin: 0;">{{ number_format($filteredCount) }}</p>
             </div>
         </div>
@@ -98,7 +99,7 @@
                 </svg>
             </div>
             <div>
-                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">Total Revenue</p>
+                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">{{ Ui::t('Total Revenue') }}</p>
                 <p style="font-size: 18px; font-weight: 700; color: #16a34a; margin: 0;">{{ $money($filteredTotal) }}</p>
             </div>
         </div>
@@ -111,7 +112,7 @@
                 </svg>
             </div>
             <div>
-                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">Average Order</p>
+                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">{{ Ui::t('Average Order') }}</p>
                 <p style="font-size: 18px; font-weight: 700; color: #0891b2; margin: 0;">{{ $money($filteredAvg) }}</p>
             </div>
         </div>
@@ -125,7 +126,7 @@
                 </svg>
             </div>
             <div>
-                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">% of All Orders</p>
+                <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">{{ Ui::t('% of All Orders') }}</p>
                 <p style="font-size: 18px; font-weight: 700; color: #d97706; margin: 0;">{{ $totalCount > 0 ? number_format(($filteredCount / $totalCount) * 100, 1) : 0 }}%</p>
             </div>
         </div>

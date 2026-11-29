@@ -17,6 +17,7 @@ use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use LaravelShopifySdk\Filament\Resources\ProductResource;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Core\Store;
 
 class CreateProduct extends CreateRecord
@@ -28,10 +29,10 @@ class CreateProduct extends CreateRecord
         return $form
             ->components([
                 // Store Selection
-                Section::make('Store')
+                Section::make(Ui::t('Store'))
                     ->schema([
                         Select::make('store_id')
-                            ->label('Store')
+                            ->label(Ui::t('Store'))
                             ->options(Store::pluck('shop_domain', 'id'))
                             ->required()
                             ->default(fn () => Store::first()?->id)
@@ -42,27 +43,27 @@ class CreateProduct extends CreateRecord
                     ->columnSpanFull(),
 
                 // Basic Information
-                Section::make('Basic Information')
+                Section::make(Ui::t('Basic Information'))
                     ->icon('heroicon-o-cube')
                     ->schema([
                         TextInput::make('title')
-                            ->label('Product Title')
+                            ->label(Ui::t('Product Title'))
                             ->required()
                             ->maxLength(255)
                             ->columnSpanFull(),
 
                         TextInput::make('handle')
-                            ->label('URL Handle')
+                            ->label(Ui::t('URL Handle'))
                             ->maxLength(255)
-                            ->helperText('Leave empty to auto-generate from title')
+                            ->helperText(Ui::t('Leave empty to auto-generate from title'))
                             ->columnSpan(1),
 
                         Select::make('status')
-                            ->label('Status')
+                            ->label(Ui::t('Status'))
                             ->options([
-                                'DRAFT' => 'Draft',
-                                'ACTIVE' => 'Active',
-                                'ARCHIVED' => 'Archived',
+                                'DRAFT' => Ui::t('Draft'),
+                                'ACTIVE' => Ui::t('Active'),
+                                'ARCHIVED' => Ui::t('Archived'),
                             ])
                             ->default('DRAFT')
                             ->required()
@@ -70,24 +71,24 @@ class CreateProduct extends CreateRecord
                             ->columnSpan(1),
 
                         TextInput::make('vendor')
-                            ->label('Vendor')
+                            ->label(Ui::t('Vendor'))
                             ->maxLength(255)
                             ->columnSpan(1),
 
                         TextInput::make('product_type')
-                            ->label('Product Type')
+                            ->label(Ui::t('Product Type'))
                             ->maxLength(255)
                             ->columnSpan(1),
 
                         TagsInput::make('tags')
-                            ->label('Tags')
-                            ->placeholder('Add tags...')
+                            ->label(Ui::t('Tags'))
+                            ->placeholder(Ui::t('Add tags...'))
                             ->separator(',')
                             ->splitKeys(['Tab', ','])
                             ->columnSpanFull(),
 
                         RichEditor::make('description_html')
-                            ->label('Description')
+                            ->label(Ui::t('Description'))
                             ->toolbarButtons([
                                 'bold',
                                 'italic',
@@ -107,12 +108,12 @@ class CreateProduct extends CreateRecord
                     ->columnSpanFull(),
 
                 // Media
-                Section::make('Media')
+                Section::make(Ui::t('Media'))
                     ->icon('heroicon-o-photo')
-                    ->description('Upload images or provide URLs. Images will be uploaded to Shopify when product is pushed.')
+                    ->description(Ui::t('Upload images or provide URLs. Images will be uploaded to Shopify when product is pushed.'))
                     ->schema([
                         FileUpload::make('uploaded_images')
-                            ->label('Upload Images')
+                            ->label(Ui::t('Upload Images'))
                             ->image()
                             ->multiple()
                             ->maxFiles(10)
@@ -126,23 +127,23 @@ class CreateProduct extends CreateRecord
                             ->columnSpanFull(),
 
                         Repeater::make('media')
-                            ->label('Or Add Image URLs')
+                            ->label(Ui::t('Or Add Image URLs'))
                             ->schema([
                                 TextInput::make('url')
-                                    ->label('Image URL')
+                                    ->label(Ui::t('Image URL'))
                                     ->url()
                                     ->required()
                                     ->placeholder('https://example.com/image.jpg')
-                                    ->helperText('Must be a publicly accessible URL')
+                                    ->helperText(Ui::t('Must be a publicly accessible URL'))
                                     ->columnSpan(2),
                                 TextInput::make('alt')
-                                    ->label('Alt Text')
+                                    ->label(Ui::t('Alt Text'))
                                     ->maxLength(255)
-                                    ->placeholder('Describe the image')
+                                    ->placeholder(Ui::t('Describe the image'))
                                     ->columnSpan(1),
                             ])
                             ->columns(3)
-                            ->addActionLabel('Add Image URL')
+                            ->addActionLabel(Ui::t('Add Image URL'))
                             ->reorderable()
                             ->collapsible()
                             ->defaultItems(0)
@@ -152,72 +153,72 @@ class CreateProduct extends CreateRecord
                     ->columnSpanFull(),
 
                 // Variants
-                Section::make('Variants')
+                Section::make(Ui::t('Variants'))
                     ->icon('heroicon-o-squares-plus')
-                    ->description('Add product variants with different options, prices, and inventory. Leave empty for a simple product.')
+                    ->description(Ui::t('Add product variants with different options, prices, and inventory. Leave empty for a simple product.'))
                     ->schema([
                         Checkbox::make('has_variants')
-                            ->label('This product has multiple variants (e.g., different sizes or colors)')
+                            ->label(Ui::t('This product has multiple variants (e.g., different sizes or colors)'))
                             ->reactive()
                             ->columnSpanFull(),
 
                         Repeater::make('variants')
-                            ->label('Product Variants')
+                            ->label(Ui::t('Product Variants'))
                             ->schema([
                                 TextInput::make('option1')
-                                    ->label('Option 1 (e.g., Size)')
-                                    ->placeholder('Small, Medium, Large...')
+                                    ->label(Ui::t('Option 1 (e.g., Size)'))
+                                    ->placeholder(Ui::t('Small, Medium, Large...'))
                                     ->columnSpan(1),
                                 TextInput::make('option2')
-                                    ->label('Option 2 (e.g., Color)')
-                                    ->placeholder('Red, Blue, Green...')
+                                    ->label(Ui::t('Option 2 (e.g., Color)'))
+                                    ->placeholder(Ui::t('Red, Blue, Green...'))
                                     ->columnSpan(1),
                                 TextInput::make('option3')
-                                    ->label('Option 3')
-                                    ->placeholder('Optional...')
+                                    ->label(Ui::t('Option 3'))
+                                    ->placeholder(Ui::t('Optional...'))
                                     ->columnSpan(1),
                                 TextInput::make('price')
-                                    ->label('Price')
+                                    ->label(Ui::t('Price'))
                                     ->numeric()
                                     ->prefix('$')
                                     ->required()
                                     ->placeholder('0.00')
                                     ->columnSpan(1),
                                 TextInput::make('compare_at_price')
-                                    ->label('Compare at Price')
+                                    ->label(Ui::t('Compare at Price'))
                                     ->numeric()
                                     ->prefix('$')
                                     ->placeholder('0.00')
                                     ->columnSpan(1),
                                 TextInput::make('sku')
-                                    ->label('SKU')
+                                    ->label(Ui::t('SKU'))
                                     ->maxLength(255)
                                     ->placeholder('SKU-001')
                                     ->columnSpan(1),
                                 TextInput::make('barcode')
-                                    ->label('Barcode')
+                                    ->label(Ui::t('Barcode'))
                                     ->maxLength(255)
                                     ->placeholder('UPC, ISBN...')
                                     ->columnSpan(1),
                                 TextInput::make('inventory_quantity')
-                                    ->label('Inventory')
+                                    ->label(Ui::t('Inventory'))
                                     ->numeric()
                                     ->default(0)
                                     ->columnSpan(1),
                                 TextInput::make('weight')
-                                    ->label('Weight')
+                                    ->label(Ui::t('Weight'))
                                     ->numeric()
                                     ->placeholder('0.0')
                                     ->columnSpan(1),
                             ])
                             ->columns(3)
-                            ->addActionLabel('Add Variant')
+                            ->addActionLabel(Ui::t('Add Variant'))
                             ->reorderable()
                             ->collapsible()
                             ->itemLabel(fn (array $state): ?string =>
                                 collect([$state['option1'] ?? null, $state['option2'] ?? null, $state['option3'] ?? null])
                                     ->filter()
-                                    ->join(' / ') ?: 'New Variant'
+                                    ->join(' / ') ?: Ui::t('New Variant')
                             )
                             ->defaultItems(0)
                             ->visible(fn (callable $get) => $get('has_variants'))
@@ -227,56 +228,56 @@ class CreateProduct extends CreateRecord
                     ->columnSpanFull(),
 
                 // Default Variant Pricing (for simple products)
-                Section::make('Pricing & Inventory')
+                Section::make(Ui::t('Pricing & Inventory'))
                     ->icon('heroicon-o-currency-dollar')
-                    ->description('Set pricing for simple products without variants.')
+                    ->description(Ui::t('Set pricing for simple products without variants.'))
                     ->visible(fn (callable $get) => !$get('has_variants'))
                     ->schema([
                         TextInput::make('price')
-                            ->label('Price')
+                            ->label(Ui::t('Price'))
                             ->numeric()
                             ->prefix('$')
                             ->placeholder('0.00')
                             ->columnSpan(1),
 
                         TextInput::make('compare_at_price')
-                            ->label('Compare at Price')
+                            ->label(Ui::t('Compare at Price'))
                             ->numeric()
                             ->prefix('$')
                             ->placeholder('0.00')
-                            ->helperText('Original price before discount')
+                            ->helperText(Ui::t('Original price before discount'))
                             ->columnSpan(1),
 
                         TextInput::make('sku')
-                            ->label('SKU')
+                            ->label(Ui::t('SKU'))
                             ->maxLength(255)
-                            ->placeholder('Stock Keeping Unit')
+                            ->placeholder(Ui::t('Stock Keeping Unit'))
                             ->columnSpan(1),
 
                         TextInput::make('barcode')
-                            ->label('Barcode')
+                            ->label(Ui::t('Barcode'))
                             ->maxLength(255)
-                            ->placeholder('ISBN, UPC, GTIN, etc.')
+                            ->placeholder(Ui::t('ISBN, UPC, GTIN, etc.'))
                             ->columnSpan(1),
 
                         Checkbox::make('track_inventory')
-                            ->label('Track inventory')
+                            ->label(Ui::t('Track inventory'))
                             ->default(true)
                             ->columnSpan(1),
 
                         Checkbox::make('requires_shipping')
-                            ->label('This is a physical product')
+                            ->label(Ui::t('This is a physical product'))
                             ->default(true)
                             ->columnSpan(1),
 
                         TextInput::make('weight')
-                            ->label('Weight')
+                            ->label(Ui::t('Weight'))
                             ->numeric()
                             ->placeholder('0.0')
                             ->columnSpan(1),
 
                         Select::make('weight_unit')
-                            ->label('Weight Unit')
+                            ->label(Ui::t('Weight Unit'))
                             ->options([
                                 'KILOGRAMS' => 'kg',
                                 'GRAMS' => 'g',
@@ -292,21 +293,21 @@ class CreateProduct extends CreateRecord
                     ->columnSpanFull(),
 
                 // SEO
-                Section::make('Search Engine Optimization')
+                Section::make(Ui::t('Search Engine Optimization'))
                     ->icon('heroicon-o-magnifying-glass')
-                    ->description('Customize how this product appears in search results')
+                    ->description(Ui::t('Customize how this product appears in search results'))
                     ->schema([
                         TextInput::make('seo_title')
-                            ->label('Page Title')
+                            ->label(Ui::t('Page Title'))
                             ->maxLength(70)
-                            ->helperText(fn ($state) => strlen($state ?? '') . '/70 characters')
+                            ->helperText(fn ($state) => Ui::t(':count/70 characters', ['count' => mb_strlen($state ?? '')]))
                             ->columnSpanFull(),
 
                         Textarea::make('seo_description')
-                            ->label('Meta Description')
+                            ->label(Ui::t('Meta Description'))
                             ->rows(3)
                             ->maxLength(160)
-                            ->helperText(fn ($state) => strlen($state ?? '') . '/160 characters')
+                            ->helperText(fn ($state) => Ui::t(':count/160 characters', ['count' => mb_strlen($state ?? '')]))
                             ->columnSpanFull(),
                     ])
                     ->collapsed()
@@ -450,8 +451,8 @@ class CreateProduct extends CreateRecord
     {
         return Notification::make()
             ->success()
-            ->title('Product Created Locally')
-            ->body('Product saved to database. Use "Push to Shopify" to create it on your store.');
+            ->title(Ui::t('Product Created Locally'))
+            ->body(Ui::t('Product saved to database. Use "Push to Shopify" to create it on your store.'));
     }
 
     protected function getRedirectUrl(): string

@@ -11,6 +11,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use LaravelShopifySdk\Filament\NavigationGroup;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Models\Orders\Fulfillment;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Filament\Concerns\HasShopifyLabels;
@@ -43,23 +44,25 @@ class FulfillmentResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Fulfillment')
+                    ->label(Ui::t('Fulfillment'))
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('order.name')
-                    ->label('Order')
+                    ->label(Ui::t('Order'))
                     ->searchable()
                     ->url(fn ($record) => $record->order_id ? OrderResource::getUrl('view', ['record' => $record->order_id]) : null),
 
                 TextColumn::make('store.shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->toggleable(),
 
                 TextColumn::make('status')
-                    ->label('Status')
+                    ->label(Ui::t('Status'))
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => self::statusLabels()[$state] ?? $state)
                     ->color(fn (string $state): string => match ($state) {
                         'success' => 'success',
                         'pending' => 'warning',
@@ -69,50 +72,77 @@ class FulfillmentResource extends Resource
                     }),
 
                 TextColumn::make('tracking_company')
-                    ->label('Carrier')
+                    ->label(Ui::t('Carrier'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->toggleable(),
 
                 TextColumn::make('tracking_number')
-                    ->label('Tracking #')
+                    ->label(Ui::t('Tracking #'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->copyable()
                     ->url(fn ($record) => $record->tracking_url, shouldOpenInNewTab: true),
 
                 TextColumn::make('shipment_status')
-                    ->label('Shipment')
+                    ->label(Ui::t('Shipment'))
+                    ->visibleFrom('md')
                     ->badge()
-                    ->formatStateUsing(fn (?string $state) => $state ? ucwords(str_replace('_', ' ', $state)) : '-'),
+                    ->formatStateUsing(fn (?string $state) => match (strtolower((string) $state)) {
+                        'label_printed' => Ui::t('Label Printed'),
+                        'label_purchased' => Ui::t('Label Purchased'),
+                        'attempted_delivery' => Ui::t('Attempted Delivery'),
+                        'ready_for_pickup' => Ui::t('Ready For Pickup'),
+                        'confirmed' => Ui::t('Confirmed'),
+                        'in_transit' => Ui::t('In Transit'),
+                        'out_for_delivery' => Ui::t('Out For Delivery'),
+                        'delivered' => Ui::t('Delivered'),
+                        'failure' => Ui::t('Failure'),
+                        'carrier_picked_up' => Ui::t('Carrier Picked Up'),
+                        'delayed' => Ui::t('Delayed'),
+                        'picked_up' => Ui::t('Picked Up'),
+                        default => $state ? ucwords(str_replace('_', ' ', $state)) : '-',
+                    }),
 
                 TextColumn::make('location.name')
-                    ->label('Location')
+                    ->label(Ui::t('Location'))
+                    ->visibleFrom('md')
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('created_at')
-                    ->label('Created')
+                    ->label(Ui::t('Created'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('store_id')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->options(Store::pluck('shop_domain', 'id')->toArray()),
 
                 SelectFilter::make('status')
-                    ->label('Status')
-                    ->options([
-                        'pending' => 'Pending',
-                        'open' => 'Open',
-                        'success' => 'Success',
-                        'cancelled' => 'Cancelled',
-                        'error' => 'Error',
-                        'failure' => 'Failure',
-                    ]),
+                    ->label(Ui::t('Status'))
+                    ->options(self::statusLabels()),
             ])
             ->actions([
                 ViewAction::make(),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected static function statusLabels(): array
+    {
+        return [
+            'pending' => Ui::t('Pending fulfillment'),
+            'open' => Ui::t('Open'),
+            'success' => Ui::t('Success'),
+            'cancelled' => Ui::t('Cancelled'),
+            'error' => Ui::t('Error'),
+            'failure' => Ui::t('Failure'),
+        ];
     }
 
     public static function getPages(): array

@@ -22,6 +22,7 @@ use Filament\Tables\Table;
 use LaravelShopifySdk\Filament\NavigationGroup;
 use LaravelShopifySdk\Filament\NavigationIcon;
 use LaravelShopifySdk\Filament\Resources\StoreResource\Pages;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Filament\Traits\HasShopifyPermissions;
 use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Sync\SyncRunner;
@@ -55,22 +56,23 @@ class StoreResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Store Details')
-                    ->description('Configure your Shopify store connection')
+                Section::make(Ui::t('Store Details'))
+                    ->description(Ui::t('Configure your Shopify store connection'))
                     ->icon('heroicon-o-building-storefront')
                     ->schema([
                         Select::make('status')
+                            ->label(Ui::t('Status'))
                             ->options([
-                                Store::STATUS_ACTIVE => 'Active',
-                                Store::STATUS_INACTIVE => 'Inactive',
-                                Store::STATUS_UNINSTALLED => 'Uninstalled',
+                                Store::STATUS_ACTIVE => Ui::t('Active'),
+                                Store::STATUS_INACTIVE => Ui::t('Inactive'),
+                                Store::STATUS_UNINSTALLED => Ui::t('Uninstalled'),
                             ])
                             ->default(Store::STATUS_ACTIVE)
                             ->required()
                             ->native(false)
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         Select::make('currency')
-                            ->label('Currency')
+                            ->label(Ui::t('Currency'))
                             ->options(fn ($record): array => self::getAllCurrencies() + (filled($record?->currency) ? [$record->currency => $record->currency] : []))
                             ->default('USD')
                             ->required()
@@ -79,76 +81,76 @@ class StoreResource extends Resource
                             ->helperText(__('shopify::shopify.store.currency_hint'))
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         TextInput::make('shop_domain')
-                            ->label('Shopify Domain')
+                            ->label(Ui::t('Shopify Domain'))
                             ->required()
                             ->unique(ignoreRecord: true)
                             ->maxLength(255)
                             ->placeholder('your-store.myshopify.com')
-                            ->helperText('The Shopify admin domain')
+                            ->helperText(Ui::t('The Shopify admin domain'))
                             ->prefixIcon('heroicon-o-server')
                             ->rules(['regex:/^[a-zA-Z0-9][a-zA-Z0-9\-]*\.myshopify\.com$/'])
                             ->validationMessages([
-                                'regex' => 'Must be a valid Shopify domain (e.g., your-store.myshopify.com)',
+                                'regex' => Ui::t('Must be a valid Shopify domain (e.g., your-store.myshopify.com)'),
                             ])
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         TextInput::make('custom_domain')
-                            ->label('Website Domain')
+                            ->label(Ui::t('Website Domain'))
                             ->maxLength(255)
                             ->placeholder('https://your-store.com')
-                            ->helperText('Your live website URL for product links')
+                            ->helperText(Ui::t('Your live website URL for product links'))
                             ->prefixIcon('heroicon-o-globe-alt')
                             ->url()
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         Select::make('mode')
-                            ->label('Connection Mode')
+                            ->label(Ui::t('Connection Mode'))
                             ->options([
-                                Store::MODE_OAUTH => 'OAuth (App Installation)',
-                                Store::MODE_TOKEN => 'Token (Manual)',
+                                Store::MODE_OAUTH => Ui::t('OAuth (App Installation)'),
+                                Store::MODE_TOKEN => Ui::t('Token (Manual)'),
                             ])
                             ->default(Store::MODE_TOKEN)
                             ->required()
                             ->native(false)
-                            ->helperText('OAuth: App installed via Shopify. Token: Manual access token entry.')
+                            ->helperText(Ui::t('OAuth: App installed via Shopify. Token: Manual access token entry.'))
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                     ])
                     ->columns(['default' => 1, 'md' => 2])
                     ->columnSpanFull(),
 
-                Section::make('Authentication')
-                    ->description('Secure API credentials for store access')
+                Section::make(Ui::t('Authentication'))
+                    ->description(Ui::t('Secure API credentials for store access'))
                     ->icon('heroicon-o-key')
                     ->schema([
                         TextInput::make('access_token')
-                            ->label('Access Token')
+                            ->label(Ui::t('Access Token'))
                             ->password()
                             ->revealable()
                             ->required(fn (string $operation): bool => $operation === 'create')
                             ->maxLength(255)
                             ->helperText(fn (string $operation): string => $operation === 'edit'
-                                ? 'Leave empty to keep current token. Enter new token to update.'
-                                : 'The Shopify Admin API access token. This will be encrypted at rest.')
+                                ? Ui::t('Leave empty to keep current token. Enter new token to update.')
+                                : Ui::t('The Shopify Admin API access token. This will be encrypted at rest.'))
                             ->prefixIcon('heroicon-o-lock-closed')
                             ->dehydrated(fn ($state) => filled($state))
                             ->dehydrateStateUsing(fn ($state) => $state)
                             ->columnSpanFull(),
                         Textarea::make('scopes')
-                            ->label('API Scopes')
+                            ->label(Ui::t('API Scopes'))
                             ->placeholder('read_products,write_products,read_orders,write_orders')
-                            ->helperText('Comma-separated list of granted API scopes')
+                            ->helperText(Ui::t('Comma-separated list of granted API scopes'))
                             ->rows(3)
                             ->columnSpanFull(),
                     ])
                     ->columnSpanFull(),
 
-                Section::make('Additional Settings')
-                    ->description('Optional metadata and configuration')
+                Section::make(Ui::t('Additional Settings'))
+                    ->description(Ui::t('Optional metadata and configuration'))
                     ->icon('heroicon-o-cog-6-tooth')
                     ->schema([
                         KeyValue::make('metadata')
-                            ->label('Custom Metadata')
-                            ->keyLabel('Key')
-                            ->valueLabel('Value')
-                            ->addActionLabel('Add Field')
+                            ->label(Ui::t('Custom Metadata'))
+                            ->keyLabel(Ui::t('Key'))
+                            ->valueLabel(Ui::t('Value'))
+                            ->addActionLabel(Ui::t('Add Field'))
                             ->reorderable()
                             ->columnSpanFull(),
                     ])
@@ -163,17 +165,19 @@ class StoreResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('shop_domain')
-                    ->label('Store')
+                    ->label(Ui::t('Store'))
                     ->searchable()
                     ->sortable()
                     ->copyable()
                     ->icon('heroicon-m-globe-alt')
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('mode')
+                    ->label(Ui::t('Mode'))
+                    ->visibleFrom('md')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         Store::MODE_OAUTH => 'OAuth',
-                        Store::MODE_TOKEN => 'Token',
+                        Store::MODE_TOKEN => Ui::t('Token'),
                         default => ucfirst($state),
                     })
                     ->color(fn (string $state): string => match ($state) {
@@ -182,8 +186,14 @@ class StoreResource extends Resource
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('status')
+                    ->label(Ui::t('Status'))
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => ucfirst($state))
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        Store::STATUS_ACTIVE => Ui::t('Active'),
+                        Store::STATUS_INACTIVE => Ui::t('Inactive'),
+                        Store::STATUS_UNINSTALLED => Ui::t('Uninstalled'),
+                        default => ucfirst($state),
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         Store::STATUS_ACTIVE => 'success',
                         Store::STATUS_INACTIVE => 'warning',
@@ -192,48 +202,59 @@ class StoreResource extends Resource
                     })
                     ->sortable(),
                 Tables\Columns\TextColumn::make('scopes')
-                    ->label('Scopes')
+                    ->label(Ui::t('Scopes'))
+                    ->visibleFrom('md')
                     ->formatStateUsing(function ($state) {
                         if (empty($state)) {
-                            return '0 scopes';
+                            return Ui::t(':count scopes', ['count' => 0]);
                         }
                         $scopesArray = array_filter(explode(',', $state));
                         $count = count($scopesArray);
-                        return $count . ' scope' . ($count !== 1 ? 's' : '');
+                        return $count !== 1
+                            ? Ui::t(':count scopes', ['count' => $count])
+                            : Ui::t(':count scope', ['count' => $count]);
                     })
                     ->badge()
                     ->color('gray')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('products_count')
                     ->counts('products')
-                    ->label('Products')
+                    ->label(Ui::t('Products'))
+                    ->visibleFrom('md')
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('orders_count')
                     ->counts('orders')
-                    ->label('Orders')
+                    ->label(Ui::t('Orders'))
+                    ->visibleFrom('md')
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('installed_at')
+                    ->label(Ui::t('Installed at'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label(Ui::t('Created at'))
+                    ->visibleFrom('md')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
+                    ->label(Ui::t('Status'))
                     ->options([
-                        Store::STATUS_ACTIVE => 'Active',
-                        Store::STATUS_INACTIVE => 'Inactive',
-                        Store::STATUS_UNINSTALLED => 'Uninstalled',
+                        Store::STATUS_ACTIVE => Ui::t('Active'),
+                        Store::STATUS_INACTIVE => Ui::t('Inactive'),
+                        Store::STATUS_UNINSTALLED => Ui::t('Uninstalled'),
                     ]),
                 Tables\Filters\SelectFilter::make('mode')
+                    ->label(Ui::t('Mode'))
                     ->options([
                         Store::MODE_OAUTH => 'OAuth',
-                        Store::MODE_TOKEN => 'Token',
+                        Store::MODE_TOKEN => Ui::t('Token'),
                     ]),
             ])
             ->actions([
@@ -241,12 +262,12 @@ class StoreResource extends Resource
                     ViewAction::make(),
                     EditAction::make(),
                     Action::make('test_connection')
-                        ->label('Test Connection')
+                        ->label(Ui::t('Test Connection'))
                         ->icon('heroicon-o-signal')
                         ->color('info')
                         ->requiresConfirmation()
-                        ->modalHeading('Test Store Connection')
-                        ->modalDescription('This will make a lightweight API call to verify the store credentials.')
+                        ->modalHeading(Ui::t('Test Store Connection'))
+                        ->modalDescription(Ui::t('This will make a lightweight API call to verify the store credentials.'))
                         ->action(function (Store $record) {
                             try {
                                 $url = "https://{$record->shop_domain}/admin/api/" . config('shopify.api_version', '2024-01') . "/shop.json";
@@ -265,32 +286,32 @@ class StoreResource extends Resource
                                         $record->forceFill(['currency' => $currency])->save();
                                     }
                                     Notification::make()
-                                        ->title('Connection Successful')
-                                        ->body("Connected to: {$shopData['name']} ({$shopData['email']})")
+                                        ->title(Ui::t('Connection Successful'))
+                                        ->body(Ui::t('Connected to: :name (:email)', ['name' => $shopData['name'], 'email' => $shopData['email']]))
                                         ->success()
                                         ->send();
                                 } else {
                                     Notification::make()
-                                        ->title('Connection Failed')
-                                        ->body("HTTP {$response->status()}: Unable to connect to store.")
+                                        ->title(Ui::t('Connection Failed'))
+                                        ->body(Ui::t('HTTP :status: Unable to connect to store.', ['status' => $response->status()]))
                                         ->danger()
                                         ->send();
                                 }
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Connection Error')
-                                    ->body('Error: ' . $e->getMessage())
+                                    ->title(Ui::t('Connection Error'))
+                                    ->body(Ui::t('Error: :message', ['message' => $e->getMessage()]))
                                     ->danger()
                                     ->send();
                             }
                         }),
                     Action::make('sync_all')
-                        ->label('Sync All Data')
+                        ->label(Ui::t('Sync All Data'))
                         ->icon('heroicon-o-arrow-path')
                         ->color('success')
                         ->requiresConfirmation()
-                        ->modalHeading('Sync All Data')
-                        ->modalDescription('This will sync products, orders, customers, and inventory from Shopify. This may take several minutes.')
+                        ->modalHeading(Ui::t('Sync All Data'))
+                        ->modalDescription(Ui::t('This will sync products, orders, customers, and inventory from Shopify. This may take several minutes.'))
                         ->action(function (Store $record) {
                             try {
                                 $runner = app(SyncRunner::class);
@@ -301,92 +322,92 @@ class StoreResource extends Resource
                                 $runner->syncInventory($record);
 
                                 Notification::make()
-                                    ->title('Sync Complete')
-                                    ->body('All data has been synced from Shopify.')
+                                    ->title(Ui::t('Sync Complete'))
+                                    ->body(Ui::t('All data has been synced from Shopify.'))
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Sync Failed')
-                                    ->body('Error: ' . $e->getMessage())
+                                    ->title(Ui::t('Sync Failed'))
+                                    ->body(Ui::t('Error: :message', ['message' => $e->getMessage()]))
                                     ->danger()
                                     ->send();
                             }
                         }),
                     Action::make('sync_products')
-                        ->label('Sync Products')
+                        ->label(Ui::t('Sync Products'))
                         ->icon('heroicon-o-cube')
                         ->requiresConfirmation()
-                        ->modalHeading('Sync Products')
-                        ->modalDescription('This will sync all products from Shopify. Continue?')
+                        ->modalHeading(Ui::t('Sync Products'))
+                        ->modalDescription(Ui::t('This will sync all products from Shopify. Continue?'))
                         ->action(function (Store $record) {
                             try {
                                 $runner = app(SyncRunner::class);
                                 $result = $runner->syncProducts($record);
 
                                 Notification::make()
-                                    ->title('Products Synced')
-                                    ->body("Synced {$result->counts['products']} products, {$result->counts['variants']} variants.")
+                                    ->title(Ui::t('Products Synced'))
+                                    ->body(Ui::t('Synced :products products, :variants variants.', ['products' => $result->counts['products'], 'variants' => $result->counts['variants']]))
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Sync Failed')
-                                    ->body('Error: ' . $e->getMessage())
+                                    ->title(Ui::t('Sync Failed'))
+                                    ->body(Ui::t('Error: :message', ['message' => $e->getMessage()]))
                                     ->danger()
                                     ->send();
                             }
                         }),
                     Action::make('sync_orders')
-                        ->label('Sync Orders')
+                        ->label(Ui::t('Sync Orders'))
                         ->icon('heroicon-o-shopping-cart')
                         ->requiresConfirmation()
-                        ->modalHeading('Sync Orders')
-                        ->modalDescription('This will sync all orders from Shopify. Continue?')
+                        ->modalHeading(Ui::t('Sync Orders'))
+                        ->modalDescription(Ui::t('This will sync all orders from Shopify. Continue?'))
                         ->action(function (Store $record) {
                             try {
                                 $runner = app(SyncRunner::class);
                                 $result = $runner->syncOrders($record);
 
                                 Notification::make()
-                                    ->title('Orders Synced')
-                                    ->body("Synced {$result->counts['orders']} orders, {$result->counts['line_items']} line items.")
+                                    ->title(Ui::t('Orders Synced'))
+                                    ->body(Ui::t('Synced :orders orders, :lines line items.', ['orders' => $result->counts['orders'], 'lines' => $result->counts['line_items']]))
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Sync Failed')
-                                    ->body('Error: ' . $e->getMessage())
+                                    ->title(Ui::t('Sync Failed'))
+                                    ->body(Ui::t('Error: :message', ['message' => $e->getMessage()]))
                                     ->danger()
                                     ->send();
                             }
                         }),
                     Action::make('sync_customers')
-                        ->label('Sync Customers')
+                        ->label(Ui::t('Sync Customers'))
                         ->icon('heroicon-o-users')
                         ->requiresConfirmation()
-                        ->modalHeading('Sync Customers')
-                        ->modalDescription('This will sync all customers from Shopify. Continue?')
+                        ->modalHeading(Ui::t('Sync Customers'))
+                        ->modalDescription(Ui::t('This will sync all customers from Shopify. Continue?'))
                         ->action(function (Store $record) {
                             try {
                                 $runner = app(SyncRunner::class);
                                 $result = $runner->syncCustomers($record);
 
                                 Notification::make()
-                                    ->title('Customers Synced')
-                                    ->body("Synced {$result->counts['customers']} customers.")
+                                    ->title(Ui::t('Customers Synced'))
+                                    ->body(Ui::t('Synced :count customers.', ['count' => $result->counts['customers']]))
                                     ->success()
                                     ->send();
                             } catch (\Exception $e) {
                                 Notification::make()
-                                    ->title('Sync Failed')
-                                    ->body('Error: ' . $e->getMessage())
+                                    ->title(Ui::t('Sync Failed'))
+                                    ->body(Ui::t('Error: :message', ['message' => $e->getMessage()]))
                                     ->danger()
                                     ->send();
                             }
                         }),
                     Action::make('deactivate')
-                        ->label('Deactivate')
+                        ->label(Ui::t('Deactivate'))
                         ->icon('heroicon-o-pause')
                         ->color('warning')
                         ->requiresConfirmation()
@@ -394,26 +415,26 @@ class StoreResource extends Resource
                         ->action(function (Store $record) {
                             $record->markAsInactive();
                             Notification::make()
-                                ->title('Store Deactivated')
+                                ->title(Ui::t('Store Deactivated'))
                                 ->success()
                                 ->send();
                         }),
                     Action::make('activate')
-                        ->label('Activate')
+                        ->label(Ui::t('Activate'))
                         ->icon('heroicon-o-play')
                         ->color('success')
                         ->visible(fn (Store $record) => $record->status !== Store::STATUS_ACTIVE)
                         ->action(function (Store $record) {
                             $record->markAsActive();
                             Notification::make()
-                                ->title('Store Activated')
+                                ->title(Ui::t('Store Activated'))
                                 ->success()
                                 ->send();
                         }),
                     DeleteAction::make()
                         ->requiresConfirmation()
-                        ->modalHeading('Delete Store')
-                        ->modalDescription('Are you sure you want to delete this store? This will also delete all associated products, orders, and customers. This action cannot be undone.'),
+                        ->modalHeading(Ui::t('Delete Store'))
+                        ->modalDescription(Ui::t('Are you sure you want to delete this store? This will also delete all associated products, orders, and customers. This action cannot be undone.')),
                 ]),
             ])
             ->bulkActions([

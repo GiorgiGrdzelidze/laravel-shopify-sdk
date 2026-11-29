@@ -20,6 +20,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use LaravelShopifySdk\Filament\NavigationGroup;
 use LaravelShopifySdk\Filament\Resources\PermissionResource\Pages;
+use LaravelShopifySdk\Filament\Support\Ui;
 use LaravelShopifySdk\Filament\Traits\HasShopifyPermissions;
 use LaravelShopifySdk\Models\Access\Permission;
 use LaravelShopifySdk\Filament\Concerns\HasShopifyLabels;
@@ -60,11 +61,11 @@ class PermissionResource extends Resource
     {
         return $form
             ->components([
-                Section::make('Permission Information')
+                Section::make(Ui::t('Permission Information'))
                     ->icon('heroicon-o-key')
                     ->schema([
                         TextInput::make('name')
-                            ->label('Permission Name')
+                            ->label(Ui::t('Permission Name'))
                             ->required()
                             ->maxLength(255)
                             ->live(onBlur: true)
@@ -74,16 +75,8 @@ class PermissionResource extends Resource
                             ->columnSpan(1),
 
                         Select::make('group')
-                            ->label('Group')
-                            ->options([
-                                'stores' => 'Stores',
-                                'products' => 'Products',
-                                'orders' => 'Orders',
-                                'customers' => 'Customers',
-                                'inventory' => 'Inventory',
-                                'sync' => 'Sync',
-                                'settings' => 'Settings',
-                            ])
+                            ->label(Ui::t('Group'))
+                            ->options(self::groupLabels())
                             ->searchable()
                             ->live()
                             ->afterStateUpdated(fn ($state, callable $set, callable $get) =>
@@ -92,15 +85,15 @@ class PermissionResource extends Resource
                             ->columnSpan(1),
 
                         TextInput::make('slug')
-                            ->label('Slug')
+                            ->label(Ui::t('Slug'))
                             ->required()
                             ->maxLength(255)
                             ->unique(ignoreRecord: true)
-                            ->helperText('Used in code to check permissions')
+                            ->helperText(Ui::t('Used in code to check permissions'))
                             ->columnSpanFull(),
 
                         Textarea::make('description')
-                            ->label('Description')
+                            ->label(Ui::t('Description'))
                             ->rows(2)
                             ->columnSpanFull(),
                     ])
@@ -114,8 +107,9 @@ class PermissionResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('group')
-                    ->label('Group')
+                    ->label(Ui::t('Group'))
                     ->badge()
+                    ->formatStateUsing(fn (string $state): string => self::groupLabels()[$state] ?? $state)
                     ->color(fn (string $state): string => match ($state) {
                         'stores' => 'primary',
                         'products' => 'success',
@@ -129,38 +123,33 @@ class PermissionResource extends Resource
                     ->sortable(),
 
                 TextColumn::make('name')
-                    ->label('Permission')
+                    ->label(Ui::t('Permission'))
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('slug')
-                    ->label('Slug')
+                    ->label(Ui::t('Slug'))
+                    ->visibleFrom('md')
                     ->searchable()
                     ->color('gray')
                     ->copyable(),
 
                 TextColumn::make('roles_count')
-                    ->label('Roles')
+                    ->label(Ui::t('Roles'))
                     ->counts('roles')
                     ->badge()
                     ->color('info'),
 
                 TextColumn::make('description')
-                    ->label('Description')
+                    ->label(Ui::t('Description'))
+                    ->visibleFrom('md')
                     ->limit(50)
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('group')
-                    ->options([
-                        'stores' => 'Stores',
-                        'products' => 'Products',
-                        'orders' => 'Orders',
-                        'customers' => 'Customers',
-                        'inventory' => 'Inventory',
-                        'sync' => 'Sync',
-                        'settings' => 'Settings',
-                    ]),
+                    ->label(Ui::t('Group'))
+                    ->options(self::groupLabels()),
             ])
             ->actions([
                 EditAction::make(),
@@ -172,6 +161,22 @@ class PermissionResource extends Resource
                 ]),
             ])
             ->defaultSort('group');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected static function groupLabels(): array
+    {
+        return [
+            'stores' => Ui::t('Stores'),
+            'products' => Ui::t('Products'),
+            'orders' => Ui::t('Orders'),
+            'customers' => Ui::t('Customers'),
+            'inventory' => Ui::t('Inventory'),
+            'sync' => Ui::t('Sync'),
+            'settings' => Ui::t('Settings'),
+        ];
     }
 
     public static function getRelations(): array
