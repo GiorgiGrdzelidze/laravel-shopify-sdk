@@ -20,13 +20,17 @@ return [
         'discount' => ['singular' => 'Скидка', 'plural' => 'Скидки', 'nav' => 'Скидки'],
         'customer' => ['singular' => 'Клиент', 'plural' => 'Клиенты', 'nav' => 'Клиенты'],
         'collection' => ['singular' => 'Коллекция', 'plural' => 'Коллекции', 'nav' => 'Коллекции'],
-        'metafield' => ['singular' => 'Metafield', 'plural' => 'Metafields', 'nav' => 'Metafields'],
+        'metafield' => ['singular' => 'Метаполе', 'plural' => 'Метаполя', 'nav' => 'Метаполя'],
         'product_type' => ['singular' => 'Тип товара', 'plural' => 'Типы товаров', 'nav' => 'Типы товаров'],
         'product_tag' => ['singular' => 'Тег товара', 'plural' => 'Теги товаров', 'nav' => 'Теги товаров'],
         'shopify_log' => ['singular' => 'Лог синхронизации', 'plural' => 'Логи синхронизации', 'nav' => 'Логи синхронизации'],
         'user' => ['singular' => 'Пользователь', 'plural' => 'Пользователи', 'nav' => 'Пользователи'],
         'role' => ['singular' => 'Роль', 'plural' => 'Роли', 'nav' => 'Роли'],
         'permission' => ['singular' => 'Право', 'plural' => 'Права', 'nav' => 'Права'],
+    ],
+
+    'store' => [
+        'currency_hint' => 'Валюта читается из Shopify при каждой синхронизации заказов или товаров; выбранное здесь значение действует до неё.',
     ],
 
     'nav_groups' => [

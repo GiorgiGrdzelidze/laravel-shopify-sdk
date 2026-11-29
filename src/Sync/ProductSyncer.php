@@ -20,6 +20,8 @@ use LaravelShopifySdk\Models\Core\Variant;
  */
 class ProductSyncer implements EntitySyncerInterface
 {
+    use \LaravelShopifySdk\Sync\Concerns\ReadsShopCurrency;
+
     public function __construct(
         protected ShopifyClient $client
     ) {}
@@ -37,6 +39,7 @@ class ProductSyncer implements EntitySyncerInterface
             $query,
             ['cursor' => null],
             function ($response) use ($store, &$productCount, &$variantCount) {
+                $this->noteShopCurrency($store, $response);
                 $products = $response['data']['products']['edges'] ?? [];
 
                 foreach ($products as $edge) {
@@ -110,6 +113,7 @@ class ProductSyncer implements EntitySyncerInterface
 
         return <<<GQL
         query(\$cursor: String) {
+          shop { currencyCode }
           products(first: 25, after: \$cursor{$updatedAtFilter}) {
             edges {
               node {

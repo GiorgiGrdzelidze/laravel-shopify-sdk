@@ -8,7 +8,6 @@ use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
 use LaravelShopifySdk\Filament\Concerns\ScopesToStore;
-use LaravelShopifySdk\Helpers\CurrencyHelper;
 use LaravelShopifySdk\Models\Orders\Order;
 
 class OrderStatsWidget extends BaseWidget
@@ -23,8 +22,6 @@ class OrderStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        $currency = $this->storeCurrency();
-
         $stats = Cache::remember($this->storeCacheKey('order_stats_widget'), 60, function () {
             $totalOrders = $this->forStore(Order::query())->count();
             $totalRevenue = $this->forStore(Order::query())->sum('total_price');
@@ -81,23 +78,23 @@ class OrderStatsWidget extends BaseWidget
                 ->chart($stats['sparkline'])
                 ->color('primary'),
 
-            Stat::make(__('shopify::shopify.analytics.order_stats.total_revenue'), CurrencyHelper::format($stats['total_revenue'], $currency))
-                ->description(__('shopify::shopify.analytics.order_stats.revenue_today', ['amount' => CurrencyHelper::format($stats['today_revenue'], $currency)]))
+            Stat::make(__('shopify::shopify.analytics.order_stats.total_revenue'), $this->money($stats['total_revenue']))
+                ->description(__('shopify::shopify.analytics.order_stats.revenue_today', ['amount' => $this->money($stats['today_revenue'])]))
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->chart($stats['sparkline'])
                 ->color('success'),
 
             Stat::make(__('shopify::shopify.analytics.order_stats.this_week'), __('shopify::shopify.analytics.order_stats.orders_count', ['count' => number_format($stats['week_orders'])]))
-                ->description(CurrencyHelper::format($stats['week_revenue'], $currency))
+                ->description($this->money($stats['week_revenue']))
                 ->descriptionIcon('heroicon-m-calendar')
                 ->color('info'),
 
             Stat::make(__('shopify::shopify.analytics.order_stats.this_month'), __('shopify::shopify.analytics.order_stats.orders_count', ['count' => number_format($stats['month_orders'])]))
-                ->description(CurrencyHelper::format($stats['month_revenue'], $currency))
+                ->description($this->money($stats['month_revenue']))
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color('warning'),
 
-            Stat::make(__('shopify::shopify.analytics.order_stats.avg_order_value'), CurrencyHelper::format($stats['avg_order_value'], $currency))
+            Stat::make(__('shopify::shopify.analytics.order_stats.avg_order_value'), $this->money($stats['avg_order_value']))
                 ->description(__('shopify::shopify.analytics.order_stats.avg_order_value_hint'))
                 ->descriptionIcon('heroicon-m-calculator')
                 ->color('gray'),

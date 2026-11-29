@@ -77,7 +77,6 @@
     >
         @php
             $products = $this->getTopProducts();
-            $currency = $this->getCurrency();
             $maxQuantity = collect($products)->max('total_quantity') ?: 1;
         @endphp
 
@@ -113,7 +112,7 @@
 
                         <div class="shopify-top-side">
                             <p class="shopify-top-amount">
-                                {{ \LaravelShopifySdk\Helpers\CurrencyHelper::format((float) $product->total_revenue, $currency) }}
+                                {{ $this->formatMoney($product->total_revenue) }}
                             </p>
                             <p class="shopify-top-sold">
                                 {{ __('shopify::shopify.analytics.top_products.sold', ['count' => number_format((float) $product->total_quantity)]) }}

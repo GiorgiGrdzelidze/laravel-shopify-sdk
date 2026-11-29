@@ -38,6 +38,11 @@ class TopProductsWidget extends Widget
 
     public function getCurrency(): string
     {
-        return $this->storeCurrency();
+        return $this->ordersCurrency() ?? $this->storeCurrency();
+    }
+
+    public function formatMoney(float|int|string|null $amount): string
+    {
+        return $this->money($amount);
     }
 }

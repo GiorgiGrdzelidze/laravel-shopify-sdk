@@ -4,6 +4,22 @@ All notable changes to `laravel-shopify-sdk` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] - 2026-11-29
+
+### Added
+- **Store currency from Shopify**: the order and product syncs ask for `shop { currencyCode }` in the request they already make and keep `shopify_stores.currency` equal to it; only that column is written, to the row of the shop's own domain, in single-store mode too. "Test Connection" on the Stores page stores it too. No extra request, no new scope.
+- **Orders list, one store at a time**: with more than one active store the list has a tab per store and opens on the store named in `shopify.single_store.shop_domain`; the stat cards stand under the tabs and count that store alone. With a single store the page is as before. A page class that defines tabs of its own keeps them.
+- `CurrencyHelper::decimals()`; signs for more currencies. The store form offers `JEP`, `KID`, `SLE` and `VED`.
+
+### Fixed
+- An order's money is shown in the currency the order was placed in (`shopify_orders.currency`), with the store's currency only as a fallback. Before, a store row left at the default `USD` put a dollar sign on every amount. The stat widgets take the currency of the orders they count, and show no sign when those are of several currencies.
+- The summary above a filtered orders list counts the store on screen and shows no currency sign when the counted orders are of several currencies.
+- `CurrencyHelper::format()` writes as many decimals as the currency has (`¥1,235`, `1.500 KWD`) and names a currency without a sign of its own after the amount (`10.00 CHF` instead of `CHF10.00`); roubles are written `100.00 ₽`.
+- Georgian and Russian menu labels for Metafields; Georgian label of the sync log.
+
+### Upgrading
+Nothing to change. Store rows correct themselves on the next order or product sync. With more than one active store the orders list no longer offers the store filter and column: the tabs take their place.
+
 ## [2.2.0] - 2026-11-29
 
 ### Added
@@ -130,6 +146,7 @@ No schema change: new fields land in the existing `payload` JSON columns. Valida
 
 First release: OAuth and token modes, GraphQL client with cursor pagination, rate limiting and retries, HMAC-verified webhooks, encrypted token storage, sync runner, Filament v5 resources and widgets, and English, Georgian and Russian translations.
 
+[2.3.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v1.7.1...v2.0.0

@@ -3,10 +3,15 @@
     use LaravelShopifySdk\Models\Core\Store;
     use LaravelShopifySdk\Helpers\CurrencyHelper;
 
-    $currency = Store::first()?->currency ?? 'USD';
 
     // Get current table filters from Livewire component
     $filters = $this->tableFilters ?? [];
+
+    // The store on screen: the page's tab, or the store filter where the table offers one
+    $shownStore = method_exists($this, 'shownStoreId') ? $this->shownStoreId() : null;
+    if ($shownStore !== null || Store::count() < 2) {
+        unset($filters['store_id']);
+    }
 
     // Check if any filter has a value (handles different filter structures)
     $hasFilters = false;
@@ -24,12 +29,15 @@
         }
     }
 
+    $shownStore ??= !empty($filters['store_id']['value']) ? (int) $filters['store_id']['value'] : null;
+
     // Build query based on filters
     $query = Order::query();
+    $all = Order::query();
 
-    // Apply store filter
-    if (!empty($filters['store_id']['value'])) {
-        $query->where('store_id', $filters['store_id']['value']);
+    if ($shownStore !== null) {
+        $query->where('store_id', $shownStore);
+        $all->where('store_id', $shownStore);
     }
 
     // Apply financial status filter
@@ -54,9 +62,16 @@
     $filteredTotal = $query->sum('total_price');
     $filteredAvg = $filteredCount > 0 ? $filteredTotal / $filteredCount : 0;
 
-    // Total stats (all orders)
-    $totalCount = Order::count();
-    $totalSum = Order::sum('total_price');
+    // Total stats (all orders of the store on screen)
+    $totalCount = $all->count();
+    $totalSum = $all->sum('total_price');
+
+    // Money is shown in the currency the counted orders were placed in; orders of several currencies have no common one
+    $currencies = (clone $query)->whereNotNull('currency')->distinct()->pluck('currency');
+    $currency = $currencies->count() === 1
+        ? (string) $currencies->first()
+        : ($currencies->isEmpty() ? (($shownStore !== null ? Store::find($shownStore) : Store::where('status', Store::STATUS_ACTIVE)->first())?->currency ?? 'USD') : null);
+    $money = fn ($amount): string => $currency !== null ? CurrencyHelper::format($amount, $currency) : number_format((float) $amount, 2);
 @endphp
 
 @if($hasFilters)
@@ -84,7 +99,7 @@
             </div>
             <div>
                 <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">Total Revenue</p>
-                <p style="font-size: 18px; font-weight: 700; color: #16a34a; margin: 0;">{{ CurrencyHelper::format($filteredTotal, $currency) }}</p>
+                <p style="font-size: 18px; font-weight: 700; color: #16a34a; margin: 0;">{{ $money($filteredTotal) }}</p>
             </div>
         </div>
 
@@ -97,7 +112,7 @@
             </div>
             <div>
                 <p style="font-size: 11px; font-weight: 500; color: #6b7280; margin: 0;">Average Order</p>
-                <p style="font-size: 18px; font-weight: 700; color: #0891b2; margin: 0;">{{ CurrencyHelper::format($filteredAvg, $currency) }}</p>
+                <p style="font-size: 18px; font-weight: 700; color: #0891b2; margin: 0;">{{ $money($filteredAvg) }}</p>
             </div>
         </div>
 

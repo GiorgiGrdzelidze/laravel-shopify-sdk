@@ -9,6 +9,7 @@ use LaravelShopifySdk\Models\Orders\Order;
 use LaravelShopifySdk\Models\Orders\OrderLine;
 use LaravelShopifySdk\Models\Sync\ShopifyLog;
 use LaravelShopifySdk\Models\Core\Store;
+use LaravelShopifySdk\Sync\Concerns\ReadsShopCurrency;
 
 /**
  * Order Syncer
@@ -20,6 +21,8 @@ use LaravelShopifySdk\Models\Core\Store;
  */
 class OrderSyncer implements EntitySyncerInterface
 {
+    use ReadsShopCurrency;
+
     public function __construct(
         protected ShopifyClient $client
     ) {}
@@ -39,6 +42,7 @@ class OrderSyncer implements EntitySyncerInterface
             $query,
             ['cursor' => null],
             function ($response) use ($store, &$orderCount, &$lineCount) {
+                $this->noteShopCurrency($store, $response);
                 $orders = $response['data']['orders']['edges'] ?? [];
 
                 foreach ($orders as $edge) {
@@ -163,6 +167,7 @@ class OrderSyncer implements EntitySyncerInterface
 
         return <<<GQL
         query(\$cursor: String) {
+          shop { currencyCode }
           orders(first: 50, after: \$cursor{$queryFilter}) {
             edges {
               node {

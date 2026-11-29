@@ -34,12 +34,12 @@ class LineItemsRelationManager extends RelationManager
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('price')
                     ->label('Unit Price')
-                    ->formatStateUsing(fn ($state, OrderLine $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->order?->store?->currency ?? $record->order?->currency ?? 'USD'))
+                    ->formatStateUsing(fn ($state, OrderLine $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->order?->currency ?: ($record->order?->store?->currency ?? 'USD')))
                     ->alignEnd(),
                 Tables\Columns\TextColumn::make('total')
                     ->label('Total')
                     ->getStateUsing(fn (OrderLine $record) => $record->price * $record->quantity)
-                    ->formatStateUsing(fn ($state, OrderLine $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->order?->store?->currency ?? $record->order?->currency ?? 'USD'))
+                    ->formatStateUsing(fn ($state, OrderLine $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->order?->currency ?: ($record->order?->store?->currency ?? 'USD')))
                     ->weight('semibold')
                     ->alignEnd(),
             ])

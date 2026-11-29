@@ -99,7 +99,7 @@ class OrderResource extends Resource
                         TextInput::make('total_price')
                             ->label('Total Price')
                             ->numeric()
-                            ->prefix(fn ($record) => $record?->store?->currency ?? $record?->currency ?? 'USD')
+                            ->prefix(fn ($record) => $record?->currency ?: ($record?->store?->currency ?? 'USD'))
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         TextInput::make('currency')
                             ->maxLength(10)
@@ -157,6 +157,14 @@ class OrderResource extends Resource
             ]);
     }
 
+    /**
+     * The page already shows a single store (by its tabs): naming the store on every row adds nothing.
+     */
+    protected static function showsOneStore(mixed $livewire): bool
+    {
+        return is_object($livewire) && method_exists($livewire, 'shownStoreId') && $livewire->shownStoreId() !== null;
+    }
+
     public static function table(Table $table): Table
     {
         $isSandboxMode = config('shopify.filament.testing_crud_enabled', false);
@@ -175,7 +183,7 @@ class OrderResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->toggleable()
-                    ->visible(fn () => Store::count() > 1),
+                    ->visible(fn ($livewire) => Store::count() > 1 && ! self::showsOneStore($livewire)),
                 Tables\Columns\TextColumn::make('name')
                     ->searchable()
                     ->sortable()
@@ -187,7 +195,7 @@ class OrderResource extends Resource
                     ->icon('heroicon-m-envelope')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('total_price')
-                    ->formatStateUsing(fn ($state, Order $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->store?->currency ?? $record->currency ?? 'USD'))
+                    ->formatStateUsing(fn ($state, Order $record) => \LaravelShopifySdk\Helpers\CurrencyHelper::format($state ?? 0, $record->currency ?: ($record->store?->currency ?? 'USD')))
                     ->sortable()
                     ->weight('semibold'),
                 Tables\Columns\TextColumn::make('financial_status')
@@ -229,7 +237,7 @@ class OrderResource extends Resource
                     ->relationship('store', 'shop_domain')
                     ->searchable()
                     ->preload()
-                    ->visible(fn () => Store::count() > 1),
+                    ->visible(fn ($livewire) => Store::count() > 1 && ! self::showsOneStore($livewire)),
                 Tables\Filters\SelectFilter::make('financial_status')
                     ->options([
                         'PENDING' => 'Pending',

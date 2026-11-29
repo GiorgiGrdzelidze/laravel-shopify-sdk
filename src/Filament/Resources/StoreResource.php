@@ -71,11 +71,12 @@ class StoreResource extends Resource
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         Select::make('currency')
                             ->label('Currency')
-                            ->options(self::getAllCurrencies())
+                            ->options(fn ($record): array => self::getAllCurrencies() + (filled($record?->currency) ? [$record->currency => $record->currency] : []))
                             ->default('USD')
                             ->required()
                             ->native(false)
                             ->searchable()
+                            ->helperText(__('shopify::shopify.store.currency_hint'))
                             ->columnSpan(['default' => 'full', 'md' => 1]),
                         TextInput::make('shop_domain')
                             ->label('Shopify Domain')
@@ -258,6 +259,11 @@ class StoreResource extends Resource
 
                                 if ($response->successful()) {
                                     $shopData = $response->json('shop');
+                                    // the shop's own currency, as Shopify names it
+                                    $currency = strtoupper((string) ($shopData['currency'] ?? ''));
+                                    if (preg_match('/^[A-Z]{3}$/', $currency) === 1 && $record->currency !== $currency) {
+                                        $record->forceFill(['currency' => $currency])->save();
+                                    }
                                     Notification::make()
                                         ->title('Connection Successful')
                                         ->body("Connected to: {$shopData['name']} ({$shopData['email']})")
@@ -502,10 +508,12 @@ class StoreResource extends Resource
             'IQD' => 'IQD - Iraqi Dinar',
             'IRR' => 'IRR - Iranian Rial',
             'ISK' => 'ISK - Icelandic Króna',
+            'JEP' => 'JEP - Jersey Pound',
             'JMD' => 'JMD - Jamaican Dollar',
             'JOD' => 'JOD - Jordanian Dinar',
             'JPY' => 'JPY - Japanese Yen',
             'KES' => 'KES - Kenyan Shilling',
+            'KID' => 'KID - Kiribati Dollar',
             'KGS' => 'KGS - Kyrgystani Som',
             'KHR' => 'KHR - Cambodian Riel',
             'KMF' => 'KMF - Comorian Franc',
@@ -560,6 +568,7 @@ class StoreResource extends Resource
             'SEK' => 'SEK - Swedish Krona',
             'SGD' => 'SGD - Singapore Dollar',
             'SHP' => 'SHP - Saint Helena Pound',
+            'SLE' => 'SLE - Sierra Leonean Leone',
             'SLL' => 'SLL - Sierra Leonean Leone',
             'SOS' => 'SOS - Somali Shilling',
             'SRD' => 'SRD - Surinamese Dollar',
@@ -581,6 +590,7 @@ class StoreResource extends Resource
             'USD' => 'USD - US Dollar',
             'UYU' => 'UYU - Uruguayan Peso',
             'UZS' => 'UZS - Uzbekistani Som',
+            'VED' => 'VED - Venezuelan Digital Bolívar',
             'VES' => 'VES - Venezuelan Bolívar',
             'VND' => 'VND - Vietnamese Dong',
             'VUV' => 'VUV - Vanuatu Vatu',

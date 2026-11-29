@@ -8,7 +8,6 @@ use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
 use LaravelShopifySdk\Filament\Concerns\ScopesToStore;
-use LaravelShopifySdk\Helpers\CurrencyHelper;
 use LaravelShopifySdk\Models\Core\Customer;
 use LaravelShopifySdk\Models\Orders\Order;
 
@@ -24,8 +23,6 @@ class CustomerStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        $currency = $this->storeCurrency();
-
         $stats = Cache::remember($this->storeCacheKey('customer_stats_widget'), 60, function () {
             $totalCustomers = $this->forStore(Customer::query())->count();
             $newThisMonth = $this->forStore(Customer::query())->whereMonth('created_at', now()->month)
@@ -68,7 +65,7 @@ class CustomerStatsWidget extends BaseWidget
                 ->descriptionIcon('heroicon-m-user-plus')
                 ->color('success'),
 
-            Stat::make(__('shopify::shopify.analytics.customer_stats.avg_spent'), CurrencyHelper::format($stats['avg_spent'], $currency))
+            Stat::make(__('shopify::shopify.analytics.customer_stats.avg_spent'), $this->money($stats['avg_spent']))
                 ->description(__('shopify::shopify.analytics.customer_stats.avg_spent_hint'))
                 ->descriptionIcon('heroicon-m-currency-dollar')
                 ->color('warning'),

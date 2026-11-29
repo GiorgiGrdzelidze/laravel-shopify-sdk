@@ -52,6 +52,10 @@ return [
     |--------------------------------------------------------------------------
     */
 
+    'store' => [
+        'currency_hint' => 'The currency is read from Shopify whenever orders or products are synced; a value chosen here lasts until then.',
+    ],
+
     'nav_groups' => [
         'shopify' => 'Shopify',
         'operations' => 'Operations',
