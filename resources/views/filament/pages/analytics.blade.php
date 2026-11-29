@@ -1,88 +1,73 @@
 <x-filament-panels::page>
-    <div class="space-y-10">
+    <style>
+        .shopify-analytics { display: grid; gap: 2.5rem; }
+        .shopify-analytics-tabs { margin-bottom: -1rem; }
+        .shopify-analytics-head {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid color-mix(in oklab, currentColor 10%, transparent);
+        }
+        .shopify-analytics-chip {
+            display: flex;
+            flex: none;
+            align-items: center;
+            justify-content: center;
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 0.75rem;
+            background: color-mix(in oklab, var(--primary-500) 14%, transparent);
+            color: var(--primary-500);
+        }
+        .shopify-analytics-chip svg { width: 1.25rem; height: 1.25rem; }
+        .shopify-analytics-title { font-size: 1.125rem; font-weight: 600; line-height: 1.5; }
+    </style>
 
-        {{-- Orders Section --}}
-        @if ($this->getOrderWidgets())
-            <section>
-                <div class="flex items-center gap-3 mb-6">
-                    <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-primary-500/10 dark:bg-primary-500/15">
-                        <x-filament::icon
-                            icon="heroicon-o-shopping-cart"
-                            class="w-5 h-5 text-primary-500"
-                        />
-                    </span>
-                    <h2 class="text-lg font-semibold tracking-tight text-gray-900 dark:text-white">Orders</h2>
-                </div>
-                <div class="border-t border-gray-200/60 dark:border-white/5 pt-6">
-                    <x-filament-widgets::widgets
-                        :widgets="$this->getOrderWidgets()"
-                        :columns="2"
-                    />
-                </div>
-            </section>
+    @php
+        $sections = [
+            ['key' => 'orders', 'icon' => 'heroicon-o-shopping-cart', 'widgets' => $this->getOrderWidgets(), 'columns' => 2],
+            ['key' => 'products', 'icon' => 'heroicon-o-cube', 'widgets' => $this->getProductWidgets(), 'columns' => 2],
+            ['key' => 'customers', 'icon' => 'heroicon-o-users', 'widgets' => $this->getCustomerWidgets(), 'columns' => 1],
+            ['key' => 'inventory', 'icon' => 'heroicon-o-cube-transparent', 'widgets' => $this->getInventoryWidgets(), 'columns' => 1],
+        ];
+    @endphp
+
+    <div class="shopify-analytics">
+        @if (count($this->storeTabs) > 1)
+            <div class="shopify-analytics-tabs">
+                <x-filament::tabs>
+                    @foreach ($this->storeTabs as $id => $label)
+                        <x-filament::tabs.item
+                            :active="$this->storeId === $id"
+                            wire:click="$set('storeId', {{ $id }})"
+                            wire:key="analytics-store-{{ $id }}"
+                        >
+                            {{ $label }}
+                        </x-filament::tabs.item>
+                    @endforeach
+                </x-filament::tabs>
+            </div>
         @endif
 
-        {{-- Products Section --}}
-        @if ($this->getProductWidgets())
-            <section>
-                <div class="flex items-center gap-3 mb-6">
-                    <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15">
-                        <x-filament::icon
-                            icon="heroicon-o-cube"
-                            class="w-5 h-5 text-emerald-500"
-                        />
-                    </span>
-                    <h2 class="text-lg font-semibold tracking-tight text-gray-900 dark:text-white">Products</h2>
-                </div>
-                <div class="border-t border-gray-200/60 dark:border-white/5 pt-6">
-                    <x-filament-widgets::widgets
-                        :widgets="$this->getProductWidgets()"
-                        :columns="2"
-                    />
-                </div>
-            </section>
-        @endif
+        @foreach ($sections as $section)
+            @if ($section['widgets'])
+                <section wire:key="analytics-section-{{ $section['key'] }}">
+                    <div class="shopify-analytics-head">
+                        <span class="shopify-analytics-chip">
+                            <x-filament::icon :icon="$section['icon']" />
+                        </span>
+                        <h2 class="shopify-analytics-title">{{ __('shopify::shopify.analytics.sections.' . $section['key']) }}</h2>
+                    </div>
 
-        {{-- Customers Section --}}
-        @if ($this->getCustomerWidgets())
-            <section>
-                <div class="flex items-center gap-3 mb-6">
-                    <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-violet-500/10 dark:bg-violet-500/15">
-                        <x-filament::icon
-                            icon="heroicon-o-users"
-                            class="w-5 h-5 text-violet-500"
-                        />
-                    </span>
-                    <h2 class="text-lg font-semibold tracking-tight text-gray-900 dark:text-white">Customers</h2>
-                </div>
-                <div class="border-t border-gray-200/60 dark:border-white/5 pt-6">
                     <x-filament-widgets::widgets
-                        :widgets="$this->getCustomerWidgets()"
-                        :columns="1"
+                        :widgets="$this->widgetsOfStore($section['widgets'])"
+                        :columns="$section['columns']"
+                        :data="$this->getStoreWidgetData()"
                     />
-                </div>
-            </section>
-        @endif
-
-        {{-- Inventory Section --}}
-        @if ($this->getInventoryWidgets())
-            <section>
-                <div class="flex items-center gap-3 mb-6">
-                    <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-sky-500/10 dark:bg-sky-500/15">
-                        <x-filament::icon
-                            icon="heroicon-o-cube-transparent"
-                            class="w-5 h-5 text-sky-500"
-                        />
-                    </span>
-                    <h2 class="text-lg font-semibold tracking-tight text-gray-900 dark:text-white">Inventory</h2>
-                </div>
-                <div class="border-t border-gray-200/60 dark:border-white/5 pt-6">
-                    <x-filament-widgets::widgets
-                        :widgets="$this->getInventoryWidgets()"
-                        :columns="1"
-                    />
-                </div>
-            </section>
-        @endif
+                </section>
+            @endif
+        @endforeach
     </div>
 </x-filament-panels::page>

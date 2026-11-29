@@ -7,13 +7,15 @@ namespace LaravelShopifySdk\Filament\Widgets;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
+use LaravelShopifySdk\Filament\Concerns\ScopesToStore;
 use LaravelShopifySdk\Helpers\CurrencyHelper;
 use LaravelShopifySdk\Models\Core\Customer;
-use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Models\Orders\Order;
 
 class CustomerStatsWidget extends BaseWidget
 {
+    use ScopesToStore;
+
     protected static ?int $sort = 1;
 
     protected int | string | array $columnSpan = 'full';
@@ -22,21 +24,20 @@ class CustomerStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        $store = Store::where('status', 'active')->first();
-        $currency = $store?->currency ?? 'USD';
+        $currency = $this->storeCurrency();
 
-        $stats = Cache::remember('customer_stats_widget', 60, function () {
-            $totalCustomers = Customer::count();
-            $newThisMonth = Customer::whereMonth('created_at', now()->month)
+        $stats = Cache::remember($this->storeCacheKey('customer_stats_widget'), 60, function () {
+            $totalCustomers = $this->forStore(Customer::query())->count();
+            $newThisMonth = $this->forStore(Customer::query())->whereMonth('created_at', now()->month)
                 ->whereYear('created_at', now()->year)
                 ->count();
-            $newThisWeek = Customer::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
+            $newThisWeek = $this->forStore(Customer::query())->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
 
-            $totalSpent = Order::sum('total_price');
+            $totalSpent = $this->forStore(Order::query())->sum('total_price');
             $avgSpentPerCustomer = $totalCustomers > 0 ? $totalSpent / $totalCustomers : 0;
 
             // Sparkline: single grouped query for last 7 days
-            $sparklineCounts = Customer::where('created_at', '>=', now()->subDays(6)->startOfDay())
+            $sparklineCounts = $this->forStore(Customer::query())->where('created_at', '>=', now()->subDays(6)->startOfDay())
                 ->selectRaw('DATE(created_at) as date, COUNT(*) as cnt')
                 ->groupBy('date')
                 ->pluck('cnt', 'date')
@@ -56,19 +57,19 @@ class CustomerStatsWidget extends BaseWidget
         });
 
         return [
-            Stat::make('Total Customers', number_format($stats['total_customers']))
-                ->description('All synced customers')
+            Stat::make(__('shopify::shopify.analytics.customer_stats.total_customers'), number_format($stats['total_customers']))
+                ->description(__('shopify::shopify.analytics.customer_stats.total_customers_hint'))
                 ->descriptionIcon('heroicon-m-users')
                 ->chart($stats['sparkline'])
                 ->color('primary'),
 
-            Stat::make('New This Month', number_format($stats['new_this_month']))
-                ->description($stats['new_this_week'] . ' this week')
+            Stat::make(__('shopify::shopify.analytics.customer_stats.new_this_month'), number_format($stats['new_this_month']))
+                ->description(__('shopify::shopify.analytics.customer_stats.new_this_week', ['count' => $stats['new_this_week']]))
                 ->descriptionIcon('heroicon-m-user-plus')
                 ->color('success'),
 
-            Stat::make('Avg Spent', CurrencyHelper::format($stats['avg_spent'], $currency))
-                ->description('Per customer average')
+            Stat::make(__('shopify::shopify.analytics.customer_stats.avg_spent'), CurrencyHelper::format($stats['avg_spent'], $currency))
+                ->description(__('shopify::shopify.analytics.customer_stats.avg_spent_hint'))
                 ->descriptionIcon('heroicon-m-currency-dollar')
                 ->color('warning'),
         ];

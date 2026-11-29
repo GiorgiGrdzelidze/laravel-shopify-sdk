@@ -7,12 +7,14 @@ namespace LaravelShopifySdk\Filament\Widgets;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
+use LaravelShopifySdk\Filament\Concerns\ScopesToStore;
 use LaravelShopifySdk\Helpers\CurrencyHelper;
-use LaravelShopifySdk\Models\Core\Store;
 use LaravelShopifySdk\Models\Orders\Order;
 
 class OrderStatsWidget extends BaseWidget
 {
+    use ScopesToStore;
+
     protected static ?int $sort = 1;
 
     protected int | string | array $columnSpan = 'full';
@@ -21,33 +23,32 @@ class OrderStatsWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        $store = Store::where('status', 'active')->first();
-        $currency = $store?->currency ?? 'USD';
+        $currency = $this->storeCurrency();
 
-        $stats = Cache::remember('order_stats_widget', 60, function () {
-            $totalOrders = Order::count();
-            $totalRevenue = Order::sum('total_price');
+        $stats = Cache::remember($this->storeCacheKey('order_stats_widget'), 60, function () {
+            $totalOrders = $this->forStore(Order::query())->count();
+            $totalRevenue = $this->forStore(Order::query())->sum('total_price');
 
-            $todayOrders = Order::whereDate('processed_at', today())->count();
-            $todayRevenue = Order::whereDate('processed_at', today())->sum('total_price');
+            $todayOrders = $this->forStore(Order::query())->whereDate('processed_at', today())->count();
+            $todayRevenue = $this->forStore(Order::query())->whereDate('processed_at', today())->sum('total_price');
 
-            $thisWeekOrders = Order::whereBetween('processed_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
-            $thisWeekRevenue = Order::whereBetween('processed_at', [now()->startOfWeek(), now()->endOfWeek()])->sum('total_price');
+            $thisWeekOrders = $this->forStore(Order::query())->whereBetween('processed_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
+            $thisWeekRevenue = $this->forStore(Order::query())->whereBetween('processed_at', [now()->startOfWeek(), now()->endOfWeek()])->sum('total_price');
 
-            $thisMonthOrders = Order::whereMonth('processed_at', now()->month)
+            $thisMonthOrders = $this->forStore(Order::query())->whereMonth('processed_at', now()->month)
                 ->whereYear('processed_at', now()->year)
                 ->count();
-            $thisMonthRevenue = Order::whereMonth('processed_at', now()->month)
+            $thisMonthRevenue = $this->forStore(Order::query())->whereMonth('processed_at', now()->month)
                 ->whereYear('processed_at', now()->year)
                 ->sum('total_price');
 
-            $pendingOrders = Order::where('fulfillment_status', 'unfulfilled')->count();
-            $fulfilledOrders = Order::where('fulfillment_status', 'fulfilled')->count();
+            $pendingOrders = $this->forStore(Order::query())->where('fulfillment_status', 'unfulfilled')->count();
+            $fulfilledOrders = $this->forStore(Order::query())->where('fulfillment_status', 'fulfilled')->count();
 
             $avgOrderValue = $totalOrders > 0 ? $totalRevenue / $totalOrders : 0;
 
             // Sparkline: single grouped query for last 7 days
-            $sparklineCounts = Order::where('processed_at', '>=', now()->subDays(6)->startOfDay())
+            $sparklineCounts = $this->forStore(Order::query())->where('processed_at', '>=', now()->subDays(6)->startOfDay())
                 ->selectRaw('DATE(processed_at) as date, COUNT(*) as cnt')
                 ->groupBy('date')
                 ->pluck('cnt', 'date')
@@ -74,35 +75,35 @@ class OrderStatsWidget extends BaseWidget
         });
 
         return [
-            Stat::make('Total Orders', number_format($stats['total_orders']))
-                ->description($stats['today_orders'] . ' today')
+            Stat::make(__('shopify::shopify.analytics.order_stats.total_orders'), number_format($stats['total_orders']))
+                ->description(__('shopify::shopify.analytics.order_stats.orders_today', ['count' => $stats['today_orders']]))
                 ->descriptionIcon('heroicon-m-shopping-cart')
                 ->chart($stats['sparkline'])
                 ->color('primary'),
 
-            Stat::make('Total Revenue', CurrencyHelper::format($stats['total_revenue'], $currency))
-                ->description(CurrencyHelper::format($stats['today_revenue'], $currency) . ' today')
+            Stat::make(__('shopify::shopify.analytics.order_stats.total_revenue'), CurrencyHelper::format($stats['total_revenue'], $currency))
+                ->description(__('shopify::shopify.analytics.order_stats.revenue_today', ['amount' => CurrencyHelper::format($stats['today_revenue'], $currency)]))
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->chart($stats['sparkline'])
                 ->color('success'),
 
-            Stat::make('This Week', number_format($stats['week_orders']) . ' orders')
+            Stat::make(__('shopify::shopify.analytics.order_stats.this_week'), __('shopify::shopify.analytics.order_stats.orders_count', ['count' => number_format($stats['week_orders'])]))
                 ->description(CurrencyHelper::format($stats['week_revenue'], $currency))
                 ->descriptionIcon('heroicon-m-calendar')
                 ->color('info'),
 
-            Stat::make('This Month', number_format($stats['month_orders']) . ' orders')
+            Stat::make(__('shopify::shopify.analytics.order_stats.this_month'), __('shopify::shopify.analytics.order_stats.orders_count', ['count' => number_format($stats['month_orders'])]))
                 ->description(CurrencyHelper::format($stats['month_revenue'], $currency))
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color('warning'),
 
-            Stat::make('Avg Order Value', CurrencyHelper::format($stats['avg_order_value'], $currency))
-                ->description('Per order average')
+            Stat::make(__('shopify::shopify.analytics.order_stats.avg_order_value'), CurrencyHelper::format($stats['avg_order_value'], $currency))
+                ->description(__('shopify::shopify.analytics.order_stats.avg_order_value_hint'))
                 ->descriptionIcon('heroicon-m-calculator')
                 ->color('gray'),
 
-            Stat::make('Pending', number_format($stats['pending_orders']))
-                ->description($stats['fulfilled_orders'] . ' fulfilled')
+            Stat::make(__('shopify::shopify.analytics.order_stats.pending'), number_format($stats['pending_orders']))
+                ->description(__('shopify::shopify.analytics.order_stats.fulfilled', ['count' => $stats['fulfilled_orders']]))
                 ->descriptionIcon('heroicon-m-clock')
                 ->color($stats['pending_orders'] > 0 ? 'warning' : 'success'),
         ];

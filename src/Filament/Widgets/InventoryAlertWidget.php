@@ -8,17 +8,20 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Support\Facades\DB;
+use LaravelShopifySdk\Filament\Concerns\ScopesToStore;
 use LaravelShopifySdk\Models\Core\Variant;
 
 class InventoryAlertWidget extends BaseWidget
 {
+    use ScopesToStore;
+
     protected static ?int $sort = 5;
 
     protected static bool $isDiscovered = false;
 
     public function getHeading(): ?string
     {
-        return 'Inventory Stock';
+        return __('shopify::shopify.analytics.inventory.heading');
     }
 
     public function table(Table $table): Table
@@ -27,8 +30,10 @@ class InventoryAlertWidget extends BaseWidget
         $variantsTable = config('shopify.tables.variants', 'shopify_variants');
 
         return $table
+            ->heading(__('shopify::shopify.analytics.inventory.heading'))
+            ->emptyStateHeading(__('shopify::shopify.analytics.inventory.empty'))
             ->query(
-                Variant::query()
+                $this->forStore(Variant::query(), "{$variantsTable}.store_id")
                     ->with(['product:id,title,status'])
                     ->whereHas('product', fn ($q) => $q->where('status', 'ACTIVE'))
                     ->whereNotNull('inventory_item_id')
@@ -45,14 +50,16 @@ class InventoryAlertWidget extends BaseWidget
             )
             ->columns([
                 Tables\Columns\TextColumn::make('product.title')
-                    ->label('Product')
-                    ->limit(35),
+                    ->label(__('shopify::shopify.analytics.inventory.product'))
+                    ->limit(35)
+                    ->wrap(),
                 Tables\Columns\TextColumn::make('title')
-                    ->label('Variant')
-                    ->placeholder('Default')
-                    ->limit(20),
+                    ->label(__('shopify::shopify.analytics.inventory.variant'))
+                    ->placeholder(__('shopify::shopify.analytics.inventory.variant_default'))
+                    ->limit(20)
+                    ->visibleFrom('md'),
                 Tables\Columns\TextColumn::make('total_stock')
-                    ->label('In Stock')
+                    ->label(__('shopify::shopify.analytics.inventory.in_stock'))
                     ->formatStateUsing(fn ($state) => number_format((int) $state))
                     ->badge()
                     ->color(fn ($state) => match (true) {

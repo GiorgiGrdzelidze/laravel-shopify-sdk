@@ -6,10 +6,13 @@ namespace LaravelShopifySdk\Filament\Widgets;
 
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Carbon;
+use LaravelShopifySdk\Filament\Concerns\ScopesToStore;
 use LaravelShopifySdk\Models\Orders\Order;
 
 class OrdersChartWidget extends ChartWidget
 {
+    use ScopesToStore;
+
     protected static ?int $sort = 2;
 
     protected int | string | array $columnSpan = 'full';
@@ -20,12 +23,12 @@ class OrdersChartWidget extends ChartWidget
 
     public function getHeading(): ?string
     {
-        return 'Orders Overview';
+        return __('shopify::shopify.analytics.orders_chart.heading');
     }
 
     public function getDescription(): ?string
     {
-        return 'Order volume and revenue trends';
+        return __('shopify::shopify.analytics.orders_chart.description');
     }
 
     public function getMaxHeight(): ?string
@@ -36,26 +39,26 @@ class OrdersChartWidget extends ChartWidget
     protected function getFilters(): ?array
     {
         return [
-            '7' => 'Last 7 days',
-            '30' => 'Last 30 days',
-            '90' => 'Last 90 days',
-            '365' => 'Last year',
+            '7' => __('shopify::shopify.analytics.orders_chart.last_7_days'),
+            '30' => __('shopify::shopify.analytics.orders_chart.last_30_days'),
+            '90' => __('shopify::shopify.analytics.orders_chart.last_90_days'),
+            '365' => __('shopify::shopify.analytics.orders_chart.last_year'),
         ];
     }
 
     protected function getData(): array
     {
-        $days = (int) $this->filter;
+        $days = array_key_exists((string) $this->filter, $this->getFilters() ?? []) ? (int) $this->filter : 30;
         $startDate = Carbon::now()->subDays($days - 1)->startOfDay();
 
         // Single grouped query instead of N individual queries
-        $dailyStats = Order::where('processed_at', '>=', $startDate)
+        $dailyStats = $this->forStore(Order::query())->where('processed_at', '>=', $startDate)
             ->selectRaw('DATE(processed_at) as date, COUNT(*) as order_count, COALESCE(SUM(total_price), 0) as revenue')
             ->groupBy('date')
             ->pluck('revenue', 'date')
             ->toArray();
 
-        $dailyCounts = Order::where('processed_at', '>=', $startDate)
+        $dailyCounts = $this->forStore(Order::query())->where('processed_at', '>=', $startDate)
             ->selectRaw('DATE(processed_at) as date, COUNT(*) as order_count')
             ->groupBy('date')
             ->pluck('order_count', 'date')
@@ -68,7 +71,7 @@ class OrdersChartWidget extends ChartWidget
         for ($i = $days - 1; $i >= 0; $i--) {
             $date = Carbon::now()->subDays($i);
             $dateKey = $date->format('Y-m-d');
-            $labels[] = $date->format($days > 30 ? 'M d' : 'D');
+            $labels[] = $date->translatedFormat($days > 30 ? 'M d' : 'D');
             $ordersData[] = (int) ($dailyCounts[$dateKey] ?? 0);
             $revenueData[] = (float) ($dailyStats[$dateKey] ?? 0);
         }
@@ -76,7 +79,7 @@ class OrdersChartWidget extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Orders',
+                    'label' => __('shopify::shopify.analytics.orders_chart.orders'),
                     'data' => $ordersData,
                     'borderColor' => '#f59e0b',
                     'backgroundColor' => 'transparent',
@@ -91,7 +94,7 @@ class OrdersChartWidget extends ChartWidget
                     'yAxisID' => 'y',
                 ],
                 [
-                    'label' => 'Revenue',
+                    'label' => __('shopify::shopify.analytics.orders_chart.revenue'),
                     'data' => $revenueData,
                     'borderColor' => '#22c55e',
                     'backgroundColor' => 'transparent',
@@ -125,7 +128,7 @@ class OrdersChartWidget extends ChartWidget
                     'position' => 'left',
                     'title' => [
                         'display' => true,
-                        'text' => 'Orders',
+                        'text' => __('shopify::shopify.analytics.orders_chart.orders'),
                         'color' => '#9ca3af',
                     ],
                     'grid' => [
@@ -144,7 +147,7 @@ class OrdersChartWidget extends ChartWidget
                     'position' => 'right',
                     'title' => [
                         'display' => true,
-                        'text' => 'Revenue',
+                        'text' => __('shopify::shopify.analytics.orders_chart.revenue'),
                         'color' => '#9ca3af',
                     ],
                     'grid' => [

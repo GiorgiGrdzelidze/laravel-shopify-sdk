@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace LaravelShopifySdk\Filament\Widgets;
 
 use Filament\Widgets\ChartWidget;
+use LaravelShopifySdk\Filament\Concerns\ScopesToStore;
 use LaravelShopifySdk\Models\Core\Product;
 
 class ProductsChartWidget extends ChartWidget
 {
+    use ScopesToStore;
+
     protected static ?int $sort = 3;
 
     protected static bool $isDiscovered = false;
 
     public function getHeading(): ?string
     {
-        return 'Products by Status';
+        return __('shopify::shopify.analytics.products_chart.heading');
     }
 
     public function getMaxHeight(): ?string
@@ -25,9 +28,9 @@ class ProductsChartWidget extends ChartWidget
 
     protected function getData(): array
     {
-        $active = Product::where('status', 'ACTIVE')->count();
-        $draft = Product::where('status', 'DRAFT')->count();
-        $archived = Product::where('status', 'ARCHIVED')->count();
+        $active = $this->forStore(Product::query())->where('status', 'ACTIVE')->count();
+        $draft = $this->forStore(Product::query())->where('status', 'DRAFT')->count();
+        $archived = $this->forStore(Product::query())->where('status', 'ARCHIVED')->count();
 
         return [
             'datasets' => [
@@ -37,7 +40,11 @@ class ProductsChartWidget extends ChartWidget
                     'borderWidth' => 0,
                 ],
             ],
-            'labels' => ['Active', 'Draft', 'Archived'],
+            'labels' => [
+                __('shopify::shopify.analytics.products_chart.active'),
+                __('shopify::shopify.analytics.products_chart.draft'),
+                __('shopify::shopify.analytics.products_chart.archived'),
+            ],
         ];
     }
 
