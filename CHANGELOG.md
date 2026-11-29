@@ -4,6 +4,22 @@ All notable changes to `laravel-shopify-sdk` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-11-29
+
+### Added
+- **Analytics page, one store at a time**: with more than one active store the page shows a tab per store and opens on the store named in `shopify.single_store.shop_domain`. With a single store nothing changes and no tabs are shown.
+- `ScopesToStore` trait on the seven analytics widgets: each counts the chosen store alone and keeps a cache entry per store.
+- Translations (`en`, `ka`, `ru`) for the page title, section headings, every stat, chart and table label on the Analytics page.
+
+### Fixed
+- The product and inventory widgets added every store together; they now follow the chosen store like the order widgets.
+- The Analytics page and the top-products widget carry their own styles, so they render the same in an app whose Tailwind build does not scan the package views.
+- The inventory table stays inside the screen on a phone.
+- The orders chart accepts only the ranges it offers.
+
+### Upgrading
+The analytics widgets now have a public locked `$storeId` property. A subclass that declares its own `$storeId` has to drop it.
+
 ## [2.1.0] - 2026-07-16
 
 ### Fixed
@@ -114,6 +130,7 @@ No schema change: new fields land in the existing `payload` JSON columns. Valida
 
 First release: OAuth and token modes, GraphQL client with cursor pagination, rate limiting and retries, HMAC-verified webhooks, encrypted token storage, sync runner, Filament v5 resources and widgets, and English, Georgian and Russian translations.
 
+[2.2.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v1.7.1...v2.0.0
 [1.7.1]: https://github.com/GiorgiGrdzelidze/laravel-shopify-sdk/compare/v1.7.0...v1.7.1
