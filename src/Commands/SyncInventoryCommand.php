@@ -50,6 +50,8 @@ class SyncInventoryCommand extends Command
             'since' => $since,
         ]);
 
+        $failed = false;
+
         foreach ($stores as $store) {
             $this->info("Syncing inventory for: {$store->shop_domain}");
 
@@ -64,10 +66,11 @@ class SyncInventoryCommand extends Command
                 $this->info("  ✓ Synced {$syncRun->counts['locations']} locations, {$syncRun->counts['inventory_levels']} inventory levels");
                 $this->line("  Duration: {$syncRun->duration_ms}ms");
             } catch (\Exception $e) {
+                $failed = true;
                 $this->error("  ✗ Failed: {$e->getMessage()}");
             }
         }
 
-        return self::SUCCESS;
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

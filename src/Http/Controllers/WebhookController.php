@@ -51,6 +51,10 @@ class WebhookController extends Controller
             $webhookId = $request->header('X-Shopify-Webhook-Id');
             $payload = $request->all();
 
+            if (! is_string($shopDomain) || $shopDomain === '' || ! is_string($topic) || $topic === '') {
+                return response()->json(['error' => 'Missing shop domain or topic'], 400);
+            }
+
             $store = $this->storeRepository->findByDomain($shopDomain);
 
             if (!$store) {
@@ -64,11 +68,19 @@ class WebhookController extends Controller
 
             $event = $this->storeWebhookEvent($store->id, $shopDomain, $topic, $webhookId, $payload);
 
+            // A delivery Shopify repeats is answered and not processed again,
+            // unless the first attempt failed or never finished.
+            if (! $event->wasRecentlyCreated) {
+                if (! $event->needsProcessingAgain() || ! $event->release()) {
+                    return response()->json(['success' => true], 200);
+                }
+            }
+
             if (config('shopify.webhooks.process_async', true)) {
                 ProcessWebhookJob::dispatch($event)
                     ->onQueue(config('shopify.webhooks.queue', 'default'));
             } else {
-                $this->processWebhook($event);
+                ProcessWebhookJob::dispatchSync($event);
             }
 
             return response()->json(['success' => true], 200);
@@ -100,36 +112,26 @@ class WebhookController extends Controller
         ?string $webhookId,
         array $payload
     ): WebhookEvent {
-        return WebhookEvent::firstOrCreate(
-            [
-                'store_id' => $storeId,
-                'topic' => $topic,
-                'webhook_id' => $webhookId,
-            ],
-            [
-                'shop_domain' => $shopDomain,
-                'payload' => $payload,
-                'status' => 'pending',
-                'received_at' => now(),
-            ]
-        );
-    }
+        $values = [
+            'shop_domain' => $shopDomain,
+            'payload' => $payload,
+            'status' => 'pending',
+            'received_at' => now(),
+        ];
 
-    /**
-     * Process webhook event.
-     *
-     * @param WebhookEvent $event
-     * @return void
-     */
-    protected function processWebhook(WebhookEvent $event): void
-    {
-        if ($event->topic === 'app/uninstalled') {
-            $this->storeRepository->markAsUninstalled($event->shop_domain);
+        $webhookId = $webhookId === '' ? null : $webhookId;
+
+        $key = [
+            'store_id' => $storeId,
+            'topic' => $topic,
+            'webhook_id' => $webhookId,
+        ];
+
+        // Without an id two deliveries cannot be told apart: each is its own event.
+        if ($webhookId === null) {
+            return WebhookEvent::create($key + $values);
         }
 
-        $event->update([
-            'status' => 'processed',
-            'processed_at' => now(),
-        ]);
+        return WebhookEvent::firstOrCreate($key, $values);
     }
 }

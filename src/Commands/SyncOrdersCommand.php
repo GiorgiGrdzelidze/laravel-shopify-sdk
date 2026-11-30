@@ -56,6 +56,8 @@ class SyncOrdersCommand extends Command
             'date_to' => $dateTo,
         ]);
 
+        $failed = false;
+
         foreach ($stores as $store) {
             $this->info("Syncing orders for: {$store->shop_domain}");
 
@@ -70,10 +72,11 @@ class SyncOrdersCommand extends Command
                 $this->info("  ✓ Synced {$syncRun->counts['orders']} orders, {$syncRun->counts['line_items']} line items");
                 $this->line("  Duration: {$syncRun->duration_ms}ms");
             } catch (\Exception $e) {
+                $failed = true;
                 $this->error("  ✗ Failed: {$e->getMessage()}");
             }
         }
 
-        return self::SUCCESS;
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

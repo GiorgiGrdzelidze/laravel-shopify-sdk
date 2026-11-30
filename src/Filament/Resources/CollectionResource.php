@@ -173,7 +173,7 @@ class CollectionResource extends Resource
                                 if (!$record) return '';
                                 $url = $record->getShopifyAdminUrl();
                                 return new HtmlString(
-                                    '<a href="' . $url . '" target="_blank" class="text-primary-600 hover:underline">
+                                    '<a href="' . e($url) . '" target="_blank" class="text-primary-600 hover:underline">
                                         ' . e(Ui::t('Open in Shopify →')) . '
                                     </a>'
                                 );
@@ -316,7 +316,7 @@ class CollectionResource extends Resource
                     ->label('')
                     ->formatStateUsing(function (?string $state) {
                         if (!$state) {
-                            return new HtmlString('<img src="https://placehold.co/50x50/e5e7eb/9ca3af?text=No" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">');
+                            return new HtmlString('<img src="' . Ui::noImage() . '" alt="" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">');
                         }
                         return new HtmlString('<img src="' . htmlspecialchars($state) . '" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">');
                     })

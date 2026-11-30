@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace LaravelShopifySdk\Commands;
 
 use Illuminate\Console\Command;
-use LaravelShopifySdk\Models\Core\Store;
+use LaravelShopifySdk\Auth\StoreRepository;
 use LaravelShopifySdk\Sync\MetafieldSyncer;
 
 class SyncMetafieldsCommand extends Command
@@ -16,14 +16,18 @@ class SyncMetafieldsCommand extends Command
 
     protected $description = 'Sync metafields from Shopify';
 
-    public function handle(MetafieldSyncer $syncer): int
+    public function handle(StoreRepository $repository, MetafieldSyncer $syncer): int
     {
-        $stores = $this->getStores();
+        $stores = ($domain = $this->option('store'))
+            ? collect([$repository->findByDomain($domain)])->filter()
+            : $repository->getActiveStores();
 
         if ($stores->isEmpty()) {
             $this->error('No active stores found.');
             return self::FAILURE;
         }
+
+        $failed = false;
 
         foreach ($stores as $store) {
             $this->info("Syncing metafields for {$store->shop_domain}...");
@@ -39,21 +43,11 @@ class SyncMetafieldsCommand extends Command
                 $counts = $syncRun->counts ?? [];
                 $this->info("✓ Synced {$counts['total']} metafields ({$counts['created']} created, {$counts['updated']} updated)");
             } else {
+                $failed = true;
                 $this->error("✗ Failed: " . implode(', ', $syncRun->errors));
             }
         }
 
-        return self::SUCCESS;
-    }
-
-    protected function getStores()
-    {
-        $query = Store::where('status', 'active');
-
-        if ($domain = $this->option('store')) {
-            $query->where('shop_domain', $domain);
-        }
-
-        return $query->get();
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

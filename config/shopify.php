@@ -43,6 +43,8 @@ return [
         'client_secret' => env('SHOPIFY_CLIENT_SECRET', null),
         'scopes' => env('SHOPIFY_SCOPES', 'read_products,write_products,read_orders,write_orders,read_customers,write_customers,read_inventory,write_inventory'),
         'redirect_uri' => env('SHOPIFY_REDIRECT_URI', '/shopify/callback'),
+        // Where the browser goes once the install has finished or failed.
+        'after_install_url' => env('SHOPIFY_AFTER_INSTALL_URL', '/'),
     ],
 
     /*
@@ -73,6 +75,13 @@ return [
         'secret' => env('SHOPIFY_WEBHOOK_SECRET', null),
         'queue' => env('SHOPIFY_WEBHOOK_QUEUE', 'default'),
         'process_async' => env('SHOPIFY_WEBHOOK_ASYNC', true),
+
+        // Minutes after which an attempt that has not finished counts as lost
+        // and the event may be run again. Keep it above your slowest handler.
+        'stale_after_minutes' => env('SHOPIFY_WEBHOOK_STALE_AFTER', 5),
+
+        // shopify:webhooks:retry leaves events received longer ago than this alone.
+        'retry_within_hours' => env('SHOPIFY_WEBHOOK_RETRY_WITHIN', 48),
 
         // Topics to automatically register (optional)
         'auto_register' => [

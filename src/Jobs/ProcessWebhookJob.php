@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LaravelShopifySdk\Jobs;
 
 use LaravelShopifySdk\Models\Sync\WebhookEvent;
+use LaravelShopifySdk\Webhooks\Handlers\AppUninstalledHandler;
 use LaravelShopifySdk\Webhooks\WebhookHandlerInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,6 +24,10 @@ class ProcessWebhookJob implements ShouldQueue
 
     public function handle(): void
     {
+        if (! $this->event->claim()) {
+            return;
+        }
+
         try {
             Log::info('Processing webhook', [
                 'event_id' => $this->event->id,
@@ -32,24 +37,26 @@ class ProcessWebhookJob implements ShouldQueue
 
             $this->dispatch_to_handler();
 
-            $this->event->update([
-                'status' => 'processed',
-                'processed_at' => now(),
-            ]);
-
-        } catch (\Exception $e) {
+            $this->event->markProcessed();
+        } catch (\Throwable $e) {
             Log::error('Webhook processing failed', [
                 'event_id' => $this->event->id,
                 'error' => $e->getMessage(),
             ]);
 
-            $this->event->update([
-                'status' => 'failed',
-                'error' => $e->getMessage(),
-            ]);
+            $this->event->markFailed($e->getMessage());
 
             throw $e;
         }
+    }
+
+    /**
+     * A job the queue gave up on fails its event, unless an attempt still
+     * holds it: that one is left alone and counts as lost once it is stale.
+     */
+    public function failed(?\Throwable $e): void
+    {
+        $this->event->markFailed($e?->getMessage());
     }
 
     /**
@@ -60,8 +67,12 @@ class ProcessWebhookJob implements ShouldQueue
      */
     protected function dispatch_to_handler(): void
     {
-        $handlers = config('shopify.webhooks.handlers', []);
+        $handlers = (array) config('shopify.webhooks.handlers', []);
         $handlerClass = $handlers[$this->event->topic] ?? null;
+
+        if (! array_key_exists($this->event->topic, $handlers) && $this->event->topic === 'app/uninstalled') {
+            $handlerClass = AppUninstalledHandler::class;
+        }
 
         if (!$handlerClass) {
             Log::debug('No handler registered for webhook topic', [

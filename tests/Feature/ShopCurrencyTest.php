@@ -73,7 +73,7 @@ it('writes only the currency, to the shop\'s own row, when the store comes from 
     shopifyAnswers($entity, ['shop' => ['currencyCode' => 'GEL']]);
 
     $standIn = app(\LaravelShopifySdk\Auth\StoreRepository::class)->findByDomain('shop.myshopify.com');
-    expect($standIn->id)->toBe(1)->and($standIn->id)->not->toBe($row->id);
+    expect($standIn->id)->toBe($row->id)->and($standIn->access_token)->toBe('config-token');
     app($syncer)->sync($standIn);
 
     $after = (array) DB::table('shopify_stores')->where('id', $row->id)->first();
@@ -86,13 +86,19 @@ it('writes only the currency, to the shop\'s own row, when the store comes from 
     [ProductSyncer::class, 'products'],
 ]);
 
-it('pulls with no row for the configured shop and writes none', function () {
+it('makes the configured shop a row of its own on first use', function () {
+    currencyStore('other.myshopify.com', 'EUR');
     config(['shopify.single_store.enabled' => true, 'shopify.single_store.shop_domain' => 'shop.myshopify.com', 'shopify.single_store.access_token' => 'config-token']);
     shopifyAnswers('orders', ['shop' => ['currencyCode' => 'GEL']]);
 
     app(OrderSyncer::class)->sync(app(\LaravelShopifySdk\Auth\StoreRepository::class)->findByDomain('shop.myshopify.com'));
 
-    expect(DB::table('shopify_stores')->count())->toBe(0);
+    $row = Store::where('shop_domain', 'shop.myshopify.com')->sole();
+
+    expect($row->currency)->toBe('GEL')
+        ->and($row->status)->toBe('active')
+        ->and($row->access_token)->toBe('config-token')
+        ->and(DB::table('shopify_stores')->count())->toBe(2);
 });
 
 it('reads every page when Shopify answers the shop before the orders', function () {

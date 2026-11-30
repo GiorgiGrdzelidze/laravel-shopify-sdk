@@ -166,8 +166,11 @@ To add the admin panel, continue with [Filament admin panel](#-filament-admin-pa
 | `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` | — | App credentials: OAuth install and `shopify:setup --oauth` |
 | `SHOPIFY_SCOPES` | products, orders, customers, inventory (read and write) | Scopes asked for during OAuth install |
 | `SHOPIFY_REDIRECT_URI` | `/shopify/callback` | OAuth callback |
+| `SHOPIFY_AFTER_INSTALL_URL` | `/` | Where the browser lands once an OAuth install has finished or failed |
 | `SHOPIFY_WEBHOOK_SECRET` | — | Verifies incoming webhooks |
 | `SHOPIFY_WEBHOOK_QUEUE` / `SHOPIFY_WEBHOOK_ASYNC` | `default` / `true` | Where and how webhook events are processed |
+| `SHOPIFY_WEBHOOK_STALE_AFTER` | `5` | Minutes after which an unfinished attempt at a webhook event counts as lost |
+| `SHOPIFY_WEBHOOK_RETRY_WITHIN` | `48` | Hours for which `shopify:webhooks:retry` still takes an event |
 | `SHOPIFY_SYNC_CHUNK_SIZE` | `250` | Records per page while syncing |
 | `SHOPIFY_FILAMENT_ENABLED` | `false` | Turns the Filament panel on |
 | `SHOPIFY_FILAMENT_SLUG_PREFIX` | `shopify` | URL prefix of the panel's resources |
@@ -185,9 +188,13 @@ SHOPIFY_SHOP_DOMAIN=your-store.myshopify.com
 SHOPIFY_ACCESS_TOKEN=shpat_xxxxxxxxxxxxxxxxxxxxx
 ```
 
-The credentials are read from `.env`; the sync commands need no row in `shopify_stores`.
+The credentials are read from `.env`. The store still has a row of its own in `shopify_stores` (found by its domain and made the first time the package looks the store up, a dry run included), so everything synced for it belongs to that row.
 
-> In this mode the product, order, customer, inventory and collection syncs (and `shopify:sync:all`) know that one store only: `--store=` is not honoured and other rows in `shopify_stores` are not synced. For a second store use multi-store mode.
+Syncs, webhooks and API calls made through the package use the token in `.env`; the row keeps the token it was created with, and the panel's own actions (Test Connection, Push to Shopify, the edit pages) read the row. After changing the token in `.env`, run `php artisan shopify:setup` once to write it to the row as well. Without `SHOPIFY_ACCESS_TOKEN` the row's own token is used, the one `shopify:setup --oauth` or an OAuth install saved.
+
+The single store is always treated as active while its token is in `.env`: deactivating its row hides it in the panel but does not stop its syncs.
+
+> In this mode the package knows that one store only. `--store=` with another domain finds no store and the command fails, a webhook of another shop is answered with `404`, and another shop cannot be installed through OAuth. For a second store use multi-store mode.
 
 ### Multi-store mode
 
@@ -278,7 +285,7 @@ For an app that merchants install themselves.
 https://your-app.com/shopify/install?shop=store-name.myshopify.com
 ```
 
-The package redirects to Shopify, validates the callback's HMAC, exchanges the code for an access token and stores it, encrypted, on the store's row. The store is then active and ready for API calls.
+The package redirects to Shopify, validates the callback's HMAC, exchanges the code for an access token and stores it, encrypted, on the store's row. The store is then active and ready for API calls, and the browser is sent to `SHOPIFY_AFTER_INSTALL_URL` with a `success` or an `error` message in the session.
 
 ### API calls
 
@@ -339,10 +346,11 @@ POST /admin/api/2026-04/webhooks.json
 }
 ```
 
-- Every request is verified with HMAC-SHA256 against `SHOPIFY_WEBHOOK_SECRET`; a wrong signature gets a `401`.
-- Every event is stored in `shopify_webhook_events`: an audit trail, protection against duplicate deliveries, and something to retry from.
-- Events are processed on the queue by default.
-- `app/uninstalled` marks the store inactive out of the box.
+- Every request is verified with HMAC-SHA256 against `SHOPIFY_WEBHOOK_SECRET`; a wrong or missing signature gets a `401`.
+- Every event is stored in `shopify_webhook_events`: an audit trail and something to retry from.
+- A delivery Shopify repeats (same store, topic and `X-Shopify-Webhook-Id`) is answered and not processed a second time, unless the first attempt failed or was lost. A unique index keeps one event per delivery even when two requests bring it at the same moment.
+- Events are processed on the queue by default; with `SHOPIFY_WEBHOOK_ASYNC=false` the handler runs inside the request.
+- `app/uninstalled` marks the store inactive out of the box in multi-store mode, also when the config maps no handler for it.
 
 Your own handler for a topic is a class with one method, named in the config:
 
@@ -372,6 +380,28 @@ class OrderCreatedHandler implements WebhookHandlerInterface
 # Run failed events again
 php artisan shopify:webhooks:retry --topic=orders/create --limit=50
 ```
+
+**How an event moves.** It is stored as `pending`, becomes `processing` when an attempt takes it, and ends as `processed` or `failed`. Only one attempt can hold an event at a time, so two workers, or a worker and a repeated delivery, never run its handler side by side, and an attempt that lost the event to a later one can no longer change its status. An attempt that has not finished after `SHOPIFY_WEBHOOK_STALE_AFTER` minutes (5 by default) counts as lost (a worker that died, a request that timed out) and the event may be taken again. Keep that number above the time your slowest handler needs.
+
+**Retrying.** `shopify:webhooks:retry` takes failed events and those a lost attempt left unfinished, the ones tried longest ago first:
+
+| Option | Meaning |
+|---|---|
+| `--store=`, `--topic=` | Only this shop domain, only this topic |
+| `--limit=50` | How many events one run takes |
+| `--hours=` | Only events received within this many hours. Default: `SHOPIFY_WEBHOOK_RETRY_WITHIN`, 48 |
+| `--all` | Events of any age |
+| `--dry-run` | Lists what would run and changes nothing |
+
+Events older than the window are left alone, and the command says how many: replaying a months-old `app/uninstalled` or stock update over current data is rarely what anyone wants, so that takes an explicit `--all` or `--hours=`. With `SHOPIFY_WEBHOOK_ASYNC=false` the command runs the handlers itself, needs no queue worker and exits with a failure code when an event failed again; otherwise it puts the jobs on `SHOPIFY_WEBHOOK_QUEUE`. An event a live attempt is working on, or one still waiting its turn, is never taken from it.
+
+Shopify stops repeating a delivery once it has been answered, so an app that takes webhooks puts the command on a schedule:
+
+```php
+Schedule::command('shopify:webhooks:retry')->everyTenMinutes()->withoutOverlapping();
+```
+
+An event that keeps failing is tried on every run until it leaves the window; look at its `error` column, fix the handler, and it goes through on the next run.
 
 ### Syncing data
 
@@ -485,7 +515,7 @@ Event::listen(SyncFailed::class, function (SyncFailed $event) {
 | `shopify:sync:fulfillments` | Fulfillments |
 | `shopify:sync:metafields` | Metafields |
 | `shopify:sync:all` | Every entity above in one run |
-| `shopify:webhooks:retry` | Runs failed webhook events again |
+| `shopify:webhooks:retry` | Runs webhook events again that failed or never finished |
 | `shopify:assign-admin {email}` | Gives a user the Super Admin role of the panel |
 
 **Options of the sync commands**
@@ -497,6 +527,8 @@ Event::listen(SyncFailed::class, function (SyncFailed $event) {
 | `--since=` | products, orders, customers, inventory, all | Only records updated since this date |
 | `--date-from=`, `--date-to=` | orders, all | Orders created in this range |
 | `--queue` | products, orders, customers, inventory, all | Dispatches the sync as a job |
+
+A sync command exits with a failure code when the sync of any store failed, so a scheduler or a deploy script notices.
 
 **`shopify:setup`**
 
@@ -664,7 +696,7 @@ class User extends Authenticatable
 | **Fulfillment Staff** | Process orders and fulfillments |
 | **Viewer** | Read-only access to all data |
 
-Permissions are grouped by area: `stores`, `products`, `collections`, `orders`, `draft_orders`, `fulfillments`, `customers`, `discounts`, `metafields`, `inventory`, `sync`, `logs`, `webhooks`, `reports`, `bulk` and `settings` (for example `products.view`, `products.edit`, `products.push`).
+Permissions are grouped by area: `stores`, `products`, `collections`, `orders`, `draft_orders`, `fulfillments`, `customers`, `discounts`, `metafields`, `inventory`, `sync`, `logs`, `webhooks`, `reports`, `bulk` and `settings` (for example `products.view`, `products.edit`, `products.push`). The Analytics page asks for `analytics.view`, which Store Manager, Marketing Manager and Viewer have; run the seeder again after upgrading to 2.5.0 to add it to roles seeded earlier.
 
 ```php
 $user->hasShopifyPermission('products.edit');
@@ -756,7 +788,7 @@ php artisan shopify:sync:products --store=your-dev-store.myshopify.com
 
 **Webhooks return 401.** Check `SHOPIFY_WEBHOOK_SECRET`, and make sure no middleware reads or changes the request body before the package does.
 
-**"No stores found to sync."** In single-store mode both `SHOPIFY_SHOP_DOMAIN` and `SHOPIFY_ACCESS_TOKEN` have to be set; in multi-store mode the store needs an active row (`php artisan shopify:sync:stores` lists them).
+**"No stores found to sync."** In single-store mode `SHOPIFY_SHOP_DOMAIN` has to be set, and either `SHOPIFY_ACCESS_TOKEN` or an active row with a token of its own (`shopify:setup --oauth`); in multi-store mode the store needs an active row (`php artisan shopify:sync:stores` lists them).
 
 **A second store is never synced.** `SHOPIFY_SINGLE_STORE_ENABLED` is `true`: see [Several stores in one app](#-several-stores-in-one-app).
 

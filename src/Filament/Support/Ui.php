@@ -39,6 +39,19 @@ final class Ui
     }
 
     /**
+     * A grey square for a record without an image, drawn in the page itself.
+     */
+    public static function noImage(): string
+    {
+        return 'data:image/svg+xml;base64,'.base64_encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">'
+            .'<rect width="120" height="120" fill="#e5e7eb"/>'
+            .'<path d="M38 80l16-20 12 14 8-10 12 16z" fill="#9ca3af"/><circle cx="48" cy="46" r="7" fill="#9ca3af"/>'
+            .'</svg>'
+        );
+    }
+
+    /**
      * The texts of one language alone: a language without a file reads
      * English, whatever the app's fallback language is.
      *

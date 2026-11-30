@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace LaravelShopifySdk\Auth;
 
-use LaravelShopifySdk\Models\Core\Store;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
+use LaravelShopifySdk\Models\Core\Store;
 
 /**
  * Store Repository
@@ -26,7 +27,7 @@ class StoreRepository
     public function findByDomain(string $shopDomain): ?Store
     {
         if ($this->isSingleStoreMode()) {
-            return $this->getSingleStoreInstance($shopDomain);
+            return $this->isSingleStoreDomain($shopDomain) ? $this->getSingleStoreInstance() : null;
         }
 
         return Store::where('shop_domain', $shopDomain)->first();
@@ -42,12 +43,20 @@ class StoreRepository
      */
     public function createOrUpdate(string $shopDomain, string $accessToken, ?string $scopes = null): Store
     {
-        if ($this->isSingleStoreMode()) {
-            return $this->getSingleStoreInstance($shopDomain);
+        $single = $this->isSingleStoreMode();
+
+        if ($single && ! $this->isSingleStoreDomain($shopDomain)) {
+            throw new InvalidArgumentException(
+                "Single-store mode keeps one store, the one named in shopify.single_store.shop_domain: [{$shopDomain}] cannot be added."
+            );
         }
 
-        return Store::updateOrCreate(
-            ['shop_domain' => $shopDomain],
+        if ($single) {
+            $shopDomain = self::normalizeDomain($shopDomain);
+        }
+
+        $store = Store::updateOrCreate(
+            ['shop_domain' => $single ? (self::findRow($shopDomain)?->shop_domain ?? $shopDomain) : $shopDomain],
             [
                 'access_token' => $accessToken,
                 'scopes' => $scopes,
@@ -56,6 +65,17 @@ class StoreRepository
                 'uninstalled_at' => null,
             ]
         );
+
+        return $single ? ($this->getSingleStoreInstance() ?? $store) : $store;
+    }
+
+    /**
+     * Whether a shop may be installed: any in multi-store mode, the
+     * configured one alone in single-store mode.
+     */
+    public function accepts(string $shopDomain): bool
+    {
+        return ! $this->isSingleStoreMode() || $this->isSingleStoreDomain($shopDomain);
     }
 
     /**
@@ -67,7 +87,8 @@ class StoreRepository
     {
         if ($this->isSingleStoreMode()) {
             $store = $this->getSingleStoreInstance();
-            return $store ? collect([$store]) : collect();
+
+            return $store && $store->status === Store::STATUS_ACTIVE ? collect([$store]) : collect();
         }
 
         return Store::where('status', 'active')->get();
@@ -102,28 +123,64 @@ class StoreRepository
     }
 
     /**
-     * Get virtual store instance for single-store mode.
-     *
-     * @param string|null $shopDomain
-     * @return Store|null
+     * Whether a domain is the single store's own, however it is written.
      */
-    protected function getSingleStoreInstance(?string $shopDomain = null): ?Store
+    protected function isSingleStoreDomain(string $shopDomain): bool
+    {
+        return self::normalizeDomain($shopDomain) === self::normalizeDomain((string) config('shopify.single_store.shop_domain'));
+    }
+
+    /**
+     * A shop domain as the package stores it: lower case, no scheme, no slash.
+     */
+    public static function normalizeDomain(string $shopDomain): string
+    {
+        return rtrim((string) preg_replace('/^https?:\/\//', '', strtolower(trim($shopDomain))), '/');
+    }
+
+    /**
+     * The row of a normalized domain, however an older version wrote it.
+     */
+    public static function findRow(string $domain): ?Store
+    {
+        return Store::whereRaw('lower(shop_domain) = ?', [$domain])->orderBy('id')->first();
+    }
+
+    /**
+     * The single store: its own row, found by the domain and made on first
+     * use, carrying the token of the config. What a sync or a webhook writes
+     * for it goes to that row and to no other.
+     */
+    protected function getSingleStoreInstance(): ?Store
     {
         $configDomain = config('shopify.single_store.shop_domain');
         $accessToken = config('shopify.single_store.access_token');
 
-        if (!$configDomain || !$accessToken) {
+        if (! $configDomain) {
             return null;
         }
 
-        $store = new Store();
-        $store->id = 1;
-        $store->shop_domain = $configDomain;
-        $store->access_token = $accessToken;
-        $store->status = 'active';
-        $store->scopes = config('shopify.oauth.scopes');
-        $store->installed_at = now();
-        $store->exists = true;
+        $domain = self::normalizeDomain((string) $configDomain);
+        $store = self::findRow($domain);
+
+        // Without a token in the config the row's own is used, the one
+        // `shopify:setup --oauth` or an OAuth install wrote.
+        if (! $accessToken) {
+            return $store;
+        }
+
+        $store ??= Store::createOrFirst(['shop_domain' => $domain], [
+            'access_token' => $accessToken,
+            'mode' => Store::MODE_TOKEN,
+            'status' => Store::STATUS_ACTIVE,
+            'installed_at' => now(),
+        ]);
+
+        // The config's token is the one used; the row's stays as it is.
+        $store->setAttribute('access_token', $accessToken);
+        $store->syncOriginalAttribute('access_token');
+        $store->setAttribute('status', Store::STATUS_ACTIVE);
+        $store->syncOriginalAttribute('status');
 
         return $store;
     }

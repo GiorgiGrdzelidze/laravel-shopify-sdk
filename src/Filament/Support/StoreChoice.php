@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LaravelShopifySdk\Filament\Support;
 
 use Illuminate\Support\Str;
+use LaravelShopifySdk\Auth\StoreRepository;
 use LaravelShopifySdk\Models\Core\Store;
 
 /**
@@ -47,7 +48,7 @@ final class StoreChoice
 
         $configured = Store::query()
             ->where('status', Store::STATUS_ACTIVE)
-            ->where('shop_domain', (string) config('shopify.single_store.shop_domain'))
+            ->whereRaw('lower(shop_domain) = ?', [StoreRepository::normalizeDomain((string) config('shopify.single_store.shop_domain'))])
             ->value('id');
 
         return (int) ($configured ?? $ids[0] ?? 0);

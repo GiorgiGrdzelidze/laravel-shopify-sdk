@@ -69,39 +69,7 @@ class ProductResource extends Resource
                         Placeholder::make('product_header')
                             ->label(Ui::t('Product'))
                             ->hiddenLabel()
-                            ->content(function (?Product $record) {
-                                if (!$record) {
-                                    return '';
-                                }
-                                $imageUrl = $record->image_url ?? 'https://via.placeholder.com/120x120?text=No+Image';
-                                $status = $record->status ?? 'DRAFT';
-                                $statusColor = match (strtoupper($status)) {
-                                    'ACTIVE' => 'bg-green-100 text-green-800',
-                                    'ARCHIVED' => 'bg-red-100 text-red-800',
-                                    default => 'bg-yellow-100 text-yellow-800',
-                                };
-                                $variantCount = $record->variants()->count();
-
-                                $statusBg = match (strtoupper($status)) {
-                                    'ACTIVE' => 'background: #dcfce7; color: #166534;',
-                                    'ARCHIVED' => 'background: #fee2e2; color: #991b1b;',
-                                    default => 'background: #fef9c3; color: #854d0e;',
-                                };
-
-                                return new \Illuminate\Support\HtmlString('
-                                    <div style="display: flex; align-items: flex-start; gap: 16px;">
-                                        <img src="' . $imageUrl . '" style="width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb;" />
-                                        <div style="flex: 1;">
-                                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                                                <span style="padding: 2px 8px; font-size: 11px; font-weight: 500; border-radius: 9999px; ' . $statusBg . '">' . self::statusLabel($status) . '</span>
-                                                <span style="font-size: 12px; color: #6b7280;">' . Ui::t(':count variant(s)', ['count' => $variantCount]) . '</span>
-                                            </div>
-                                            <p style="font-size: 11px; color: #9ca3af; font-family: monospace; margin: 0;">' . $record->shopify_id . '</p>
-                                            ' . ($record->handle ? '<p style="font-size: 12px; color: #6b7280; margin: 4px 0 0 0;">/' . $record->handle . '</p>' : '') . '
-                                        </div>
-                                    </div>
-                                ');
-                            })
+                            ->content(fn (?Product $record) => self::headerHtml($record))
                             ->columnSpanFull(),
                     ])
                     ->visible(fn (?Product $record) => $record !== null)
@@ -171,13 +139,7 @@ class ProductResource extends Resource
                         Placeholder::make('description_html')
                             ->label(Ui::t('Description'))
                             ->hiddenLabel()
-                            ->content(function (?Product $record) {
-                                $html = $record?->payload['descriptionHtml'] ?? $record?->payload['description'] ?? '';
-                                if (empty($html)) {
-                                    return new \Illuminate\Support\HtmlString('<p style="color: #9ca3af; font-style: italic;">' . e(Ui::t('No description available')) . '</p>');
-                                }
-                                return new \Illuminate\Support\HtmlString('<div class="prose prose-sm max-w-none">' . $html . '</div>');
-                            })
+                            ->content(fn (?Product $record) => self::descriptionHtml($record))
                             ->columnSpanFull(),
                     ])
                     ->collapsible()
@@ -191,65 +153,7 @@ class ProductResource extends Resource
                         Placeholder::make('images_gallery')
                             ->label(Ui::t('Media'))
                             ->hiddenLabel()
-                            ->content(function (?Product $record) {
-                                if (!$record || empty($record->images)) {
-                                    return new \Illuminate\Support\HtmlString('
-                                        <div style="text-align: center; padding: 2rem; color: #9ca3af;">
-                                            <svg style="margin: 0 auto; height: 3rem; width: 3rem; color: #9ca3af;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                            </svg>
-                                            <p style="margin-top: 0.5rem; font-size: 0.875rem;">' . e(Ui::t('No images available')) . '</p>
-                                        </div>
-                                    ');
-                                }
-
-                                $productId = $record->id;
-                                $isLocal = str_starts_with($record->shopify_id, 'local_');
-                                $galleryId = 'gallery-' . $productId;
-
-                                // Lightbox overlay
-                                $html = '
-                                <div id="lightbox-' . $productId . '" onclick="this.style.display=\'none\'" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; cursor: pointer; justify-content: center; align-items: center;">
-                                    <img id="lightbox-img-' . $productId . '" src="" alt="" style="max-width: 90%; max-height: 90%; object-fit: contain; border-radius: 8px;" />
-                                    <button onclick="event.stopPropagation(); document.getElementById(\'lightbox-' . $productId . '\').style.display=\'none\';" style="position: absolute; top: 20px; right: 20px; background: white; border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center;">✕</button>
-                                </div>
-                                <div style="display: flex; flex-wrap: wrap; gap: 12px;">';
-
-                                foreach ($record->images as $index => $image) {
-                                    $url = $image['url'] ?? '';
-                                    $alt = htmlspecialchars($image['altText'] ?? Ui::t('Product image :number', ['number' => $index + 1]));
-                                    $isPending = $image['pending'] ?? false;
-
-                                    $badge = '';
-                                    if ($isPending) {
-                                        $badge = '<span style="position: absolute; top: -6px; left: -6px; background: #f59e0b; color: white; font-size: 10px; padding: 2px 6px; border-radius: 9999px; font-weight: 500; z-index: 10;">' . e(Ui::t('Pending upload')) . '</span>';
-                                    } elseif ($index === 0) {
-                                        $badge = '<span style="position: absolute; top: -6px; left: -6px; background: #3b82f6; color: white; font-size: 10px; padding: 2px 6px; border-radius: 9999px; font-weight: 500; z-index: 10;">' . e(Ui::t('Main')) . '</span>';
-                                    }
-
-                                    $html .= '
-                                    <div style="position: relative; width: 72px; height: 72px;">
-                                        <div onclick="document.getElementById(\'lightbox-img-' . $productId . '\').src=\'' . $url . '\'; document.getElementById(\'lightbox-' . $productId . '\').style.display=\'flex\';" style="display: block; width: 100%; height: 100%; cursor: pointer;">
-                                            <img
-                                                src="' . $url . '"
-                                                alt="' . $alt . '"
-                                                style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb;"
-                                            />
-                                        </div>
-                                        ' . $badge . '
-                                    </div>';
-                                }
-
-                                $html .= '</div>';
-
-                                if ($isLocal) {
-                                    $html .= '<p style="font-size: 12px; color: #f59e0b; margin-top: 12px;">⚠️ ' . e(Ui::t('This is a local product. Click "Push to Shopify" to upload images.')) . '</p>';
-                                } else {
-                                    $html .= '<p style="font-size: 12px; color: #9ca3af; margin-top: 12px;">' . e(Ui::t('Click on an image to view full size. Use Edit to add or remove images.')) . '</p>';
-                                }
-
-                                return new \Illuminate\Support\HtmlString($html);
-                            })
+                            ->content(fn (?Product $record) => self::galleryHtml($record))
                             ->columnSpanFull(),
                     ])
                     ->collapsible()
@@ -695,6 +599,111 @@ class ProductResource extends Resource
                 ]),
             ])
             ->defaultSort('shopify_updated_at', 'desc');
+    }
+
+    public static function headerHtml(?Product $record): \Illuminate\Support\HtmlString|string
+    {
+        if (!$record) {
+            return '';
+        }
+        $imageUrl = $record->image_url ?? Ui::noImage();
+        $status = $record->status ?? 'DRAFT';
+        $statusColor = match (strtoupper($status)) {
+            'ACTIVE' => 'bg-green-100 text-green-800',
+            'ARCHIVED' => 'bg-red-100 text-red-800',
+            default => 'bg-yellow-100 text-yellow-800',
+        };
+        $variantCount = $record->variants()->count();
+
+        $statusBg = match (strtoupper($status)) {
+            'ACTIVE' => 'background: #dcfce7; color: #166534;',
+            'ARCHIVED' => 'background: #fee2e2; color: #991b1b;',
+            default => 'background: #fef9c3; color: #854d0e;',
+        };
+
+        return new \Illuminate\Support\HtmlString('
+            <div style="display: flex; align-items: flex-start; gap: 16px;">
+                <img src="' . e($imageUrl) . '" style="width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb;" />
+                <div style="flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                        <span style="padding: 2px 8px; font-size: 11px; font-weight: 500; border-radius: 9999px; ' . $statusBg . '">' . e(self::statusLabel($status)) . '</span>
+                        <span style="font-size: 12px; color: #6b7280;">' . e(Ui::t(':count variant(s)', ['count' => $variantCount])) . '</span>
+                    </div>
+                    <p style="font-size: 11px; color: #9ca3af; font-family: monospace; margin: 0;">' . e($record->shopify_id) . '</p>
+                    ' . ($record->handle ? '<p style="font-size: 12px; color: #6b7280; margin: 4px 0 0 0;">/' . e($record->handle) . '</p>' : '') . '
+                </div>
+            </div>
+        ');
+    }
+
+    public static function descriptionHtml(?Product $record): \Illuminate\Support\HtmlString|string
+    {
+        $html = $record?->payload['descriptionHtml'] ?? $record?->payload['description'] ?? '';
+        if (empty($html)) {
+            return new \Illuminate\Support\HtmlString('<p style="color: #9ca3af; font-style: italic;">' . e(Ui::t('No description available')) . '</p>');
+        }
+        return new \Illuminate\Support\HtmlString('<div class="prose prose-sm max-w-none">' . \Illuminate\Support\Str::sanitizeHtml((string) $html) . '</div>');
+    }
+
+    public static function galleryHtml(?Product $record): \Illuminate\Support\HtmlString|string
+    {
+        if (!$record || empty($record->images)) {
+            return new \Illuminate\Support\HtmlString('
+                <div style="text-align: center; padding: 2rem; color: #9ca3af;">
+                    <svg style="margin: 0 auto; height: 3rem; width: 3rem; color: #9ca3af;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <p style="margin-top: 0.5rem; font-size: 0.875rem;">' . e(Ui::t('No images available')) . '</p>
+                </div>
+            ');
+        }
+
+        $productId = $record->id;
+        $isLocal = str_starts_with($record->shopify_id, 'local_');
+        $galleryId = 'gallery-' . $productId;
+
+        // Lightbox overlay
+        $html = '
+        <div id="lightbox-' . $productId . '" onclick="this.style.display=\'none\'" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; cursor: pointer; justify-content: center; align-items: center;">
+            <img id="lightbox-img-' . $productId . '" src="" alt="" style="max-width: 90%; max-height: 90%; object-fit: contain; border-radius: 8px;" />
+            <button onclick="event.stopPropagation(); document.getElementById(\'lightbox-' . $productId . '\').style.display=\'none\';" style="position: absolute; top: 20px; right: 20px; background: white; border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center;">✕</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px;">';
+
+        foreach ($record->images as $index => $image) {
+            $url = e($image['url'] ?? '');
+            $alt = htmlspecialchars($image['altText'] ?? Ui::t('Product image :number', ['number' => $index + 1]));
+            $isPending = $image['pending'] ?? false;
+
+            $badge = '';
+            if ($isPending) {
+                $badge = '<span style="position: absolute; top: -6px; left: -6px; background: #f59e0b; color: white; font-size: 10px; padding: 2px 6px; border-radius: 9999px; font-weight: 500; z-index: 10;">' . e(Ui::t('Pending upload')) . '</span>';
+            } elseif ($index === 0) {
+                $badge = '<span style="position: absolute; top: -6px; left: -6px; background: #3b82f6; color: white; font-size: 10px; padding: 2px 6px; border-radius: 9999px; font-weight: 500; z-index: 10;">' . e(Ui::t('Main')) . '</span>';
+            }
+
+            $html .= '
+            <div style="position: relative; width: 72px; height: 72px;">
+                <div onclick="document.getElementById(\'lightbox-img-' . $productId . '\').src=this.querySelector(\'img\').src; document.getElementById(\'lightbox-' . $productId . '\').style.display=\'flex\';" style="display: block; width: 100%; height: 100%; cursor: pointer;">
+                    <img
+                        src="' . $url . '"
+                        alt="' . $alt . '"
+                        style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb;"
+                    />
+                </div>
+                ' . $badge . '
+            </div>';
+        }
+
+        $html .= '</div>';
+
+        if ($isLocal) {
+            $html .= '<p style="font-size: 12px; color: #f59e0b; margin-top: 12px;">⚠️ ' . e(Ui::t('This is a local product. Click "Push to Shopify" to upload images.')) . '</p>';
+        } else {
+            $html .= '<p style="font-size: 12px; color: #9ca3af; margin-top: 12px;">' . e(Ui::t('Click on an image to view full size. Use Edit to add or remove images.')) . '</p>';
+        }
+
+        return new \Illuminate\Support\HtmlString($html);
     }
 
     public static function statusLabel(?string $status): string

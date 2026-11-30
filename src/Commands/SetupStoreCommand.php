@@ -6,6 +6,7 @@ namespace LaravelShopifySdk\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use LaravelShopifySdk\Auth\StoreRepository;
 use LaravelShopifySdk\Models\Core\Store;
 
 /**
@@ -40,8 +41,7 @@ class SetupStoreCommand extends Command
         }
 
         // Normalize domain
-        $domain = str_replace(['https://', 'http://'], '', $domain);
-        $domain = rtrim($domain, '/');
+        $domain = StoreRepository::normalizeDomain((string) $domain);
 
         // Get access token - either from OAuth or direct
         if ($useOAuth) {
@@ -60,7 +60,8 @@ class SetupStoreCommand extends Command
         // Build store data
         $storeData = [
             'access_token' => $token,
-            'is_active' => true,
+            'status' => Store::STATUS_ACTIVE,
+            'uninstalled_at' => null,
         ];
 
         if ($customDomain) {
@@ -72,7 +73,7 @@ class SetupStoreCommand extends Command
         }
 
         $store = Store::updateOrCreate(
-            ['shop_domain' => $domain],
+            ['shop_domain' => StoreRepository::findRow($domain)?->shop_domain ?? $domain],
             $storeData
         );
 

@@ -50,6 +50,8 @@ class SyncAllCommand extends Command
             $this->warn('DRY RUN MODE - No data will be synced');
         }
 
+        $failed = false;
+
         foreach ($stores as $store) {
             $this->info("Syncing all data for: {$store->shop_domain}");
             $this->newLine();
@@ -58,6 +60,8 @@ class SyncAllCommand extends Command
                 $this->line("  Would sync products, orders, customers, and inventory");
                 continue;
             }
+
+            $storeFailed = false;
 
             try {
                 $this->line('  Syncing products...');
@@ -80,35 +84,47 @@ class SyncAllCommand extends Command
                 $inventoryRun = $runner->syncInventory($store, ['since' => $since]);
                 $this->info("    ✓ {$inventoryRun->counts['locations']} locations, {$inventoryRun->counts['inventory_levels']} inventory levels ({$inventoryRun->duration_ms}ms)");
 
-                $this->line('  Syncing collections...');
-                $collectionRun = $runner->syncCollections($store);
-                $this->info("    ✓ {$collectionRun->counts['total']} collections ({$collectionRun->duration_ms}ms)");
+                $recorded = [
+                    'collections' => fn () => $runner->syncCollections($store),
+                    'discounts' => fn () => $runner->syncDiscounts($store),
+                    'draft orders' => fn () => $runner->syncDraftOrders($store),
+                    'fulfillments' => fn () => $runner->syncFulfillments($store),
+                    'metafields' => fn () => $runner->syncMetafields($store),
+                ];
 
-                $this->line('  Syncing discounts...');
-                $discountRun = $runner->syncDiscounts($store);
-                $this->info("    ✓ {$discountRun->counts['total']} discounts, {$discountRun->counts['codes']} codes ({$discountRun->duration_ms}ms)");
+                // These five record their errors on the run instead of throwing.
+                foreach ($recorded as $name => $sync) {
+                    $this->line("  Syncing {$name}...");
+                    $run = $sync();
 
-                $this->line('  Syncing draft orders...');
-                $draftOrderRun = $runner->syncDraftOrders($store);
-                $this->info("    ✓ {$draftOrderRun->counts['total']} draft orders ({$draftOrderRun->duration_ms}ms)");
+                    if (! empty($run->errors)) {
+                        $storeFailed = true;
+                        $this->error("    ✗ {$name}: ".implode(', ', $run->errors));
 
-                $this->line('  Syncing fulfillments...');
-                $fulfillmentRun = $runner->syncFulfillments($store);
-                $this->info("    ✓ {$fulfillmentRun->counts['total']} fulfillments ({$fulfillmentRun->duration_ms}ms)");
+                        continue;
+                    }
 
-                $this->line('  Syncing metafields...');
-                $metafieldRun = $runner->syncMetafields($store);
-                $this->info("    ✓ {$metafieldRun->counts['total']} metafields ({$metafieldRun->duration_ms}ms)");
+                    $counts = $run->counts ?? [];
+                    $extra = $name === 'discounts' ? ', '.($counts['codes'] ?? 0).' codes' : '';
+                    $this->info('    ✓ '.($counts['total'] ?? 0)." {$name}{$extra} ({$run->duration_ms}ms)");
+                }
 
                 $this->newLine();
-                $this->info("✓ Completed sync for {$store->shop_domain}");
+
+                if ($storeFailed) {
+                    $failed = true;
+                    $this->error("✗ Sync for {$store->shop_domain} ended with errors");
+                } else {
+                    $this->info("✓ Completed sync for {$store->shop_domain}");
+                }
             } catch (\Exception $e) {
+                $failed = true;
                 $this->error("  ✗ Failed: {$e->getMessage()}");
             }
 
             $this->newLine();
         }
 
-        return self::SUCCESS;
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

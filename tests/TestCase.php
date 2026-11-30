@@ -46,9 +46,4 @@ abstract class TestCase extends Orchestra
         config()->set('shopify.client.max_backoff', 1);
         config()->set('shopify.client.timeout', 5);
     }
-
-    protected function defineRoutes($router): void
-    {
-        $router->get('/home', fn () => 'Home')->name('home');
-    }
 }

@@ -41,7 +41,8 @@
     },
     "autoload": {
         "psr-4": {
-            "LaravelShopifySdk\\": "src/"
+            "LaravelShopifySdk\\": "src/",
+            "LaravelShopifySdk\\Database\\Seeders\\": "database/seeders/"
         }
     },
     "autoload-dev": {
@@ -53,10 +54,7 @@
         "laravel": {
             "providers": [
                 "LaravelShopifySdk\\ShopifyServiceProvider"
-            ],
-            "aliases": {
-                "Shopify": "LaravelShopifySdk\\Facades\\Shopify"
-            }
+            ]
         }
     },
     "scripts": {

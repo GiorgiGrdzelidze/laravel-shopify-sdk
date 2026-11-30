@@ -38,7 +38,7 @@ class ProductsRelationManager extends RelationManager
                     ->label('')
                     ->circular()
                     ->size(40)
-                    ->defaultImageUrl('https://placehold.co/40x40/e5e7eb/9ca3af?text=No'),
+                    ->defaultImageUrl(Ui::noImage()),
 
                 TextColumn::make('title')
                     ->label(Ui::t('Product'))

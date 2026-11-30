@@ -66,7 +66,7 @@ class OAuthController extends Controller
                 'store_id' => $store->id,
             ]);
 
-            return redirect()->route('home')->with('success', 'Store connected successfully!');
+            return redirect()->to($this->afterInstallUrl())->with('success', 'Store connected successfully!');
 
         } catch (OAuthException $e) {
             Log::error('OAuth callback failed', [
@@ -74,7 +74,12 @@ class OAuthController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return redirect()->route('home')->with('error', 'Authentication failed. Please try again.');
+            return redirect()->to($this->afterInstallUrl())->with('error', 'Authentication failed. Please try again.');
         }
+    }
+
+    protected function afterInstallUrl(): string
+    {
+        return (string) (config('shopify.oauth.after_install_url') ?: '/');
     }
 }

@@ -50,6 +50,8 @@ class SyncProductsCommand extends Command
             'since' => $since,
         ]);
 
+        $failed = false;
+
         foreach ($stores as $store) {
             $this->info("Syncing products for: {$store->shop_domain}");
 
@@ -64,10 +66,11 @@ class SyncProductsCommand extends Command
                 $this->info("  ✓ Synced {$syncRun->counts['products']} products, {$syncRun->counts['variants']} variants");
                 $this->line("  Duration: {$syncRun->duration_ms}ms");
             } catch (\Exception $e) {
+                $failed = true;
                 $this->error("  ✗ Failed: {$e->getMessage()}");
             }
         }
 
-        return self::SUCCESS;
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

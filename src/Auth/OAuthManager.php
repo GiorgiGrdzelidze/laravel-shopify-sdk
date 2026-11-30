@@ -72,6 +72,10 @@ class OAuthManager
         $shopDomain = $this->sanitizeShopDomain($params['shop']);
         $code = $params['code'];
 
+        if (! $this->storeRepository->accepts($shopDomain)) {
+            throw new OAuthException("Single-store mode: [{$shopDomain}] is not the configured store");
+        }
+
         $accessToken = $this->exchangeCodeForToken($shopDomain, $code);
 
         $store = $this->storeRepository->createOrUpdate(

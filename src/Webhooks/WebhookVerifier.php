@@ -51,7 +51,7 @@ class WebhookVerifier
         $hmac = $request->header('X-Shopify-Hmac-SHA256');
 
         if (!$hmac) {
-            throw new WebhookException('Missing HMAC header');
+            return false;
         }
 
         $data = $request->getContent();

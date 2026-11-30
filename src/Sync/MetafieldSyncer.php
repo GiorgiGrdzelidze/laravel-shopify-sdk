@@ -17,6 +17,7 @@ class MetafieldSyncer
 
     public function sync(Store $store, array $options = []): SyncRun
     {
+        $startedAt = microtime(true);
         $syncRun = SyncRun::create([
             'store_id' => $store->id,
             'entity' => 'metafields',
@@ -29,13 +30,13 @@ class MetafieldSyncer
             $syncRun->update([
                 'finished_at' => now(),
                 'counts' => $counts,
-                'duration_ms' => now()->diffInMilliseconds($syncRun->started_at),
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
         } catch (\Exception $e) {
             $syncRun->update([
                 'finished_at' => now(),
                 'errors' => [$e->getMessage()],
-                'duration_ms' => now()->diffInMilliseconds($syncRun->started_at),
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
         }
 

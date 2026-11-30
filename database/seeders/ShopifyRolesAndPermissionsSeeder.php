@@ -93,6 +93,7 @@ class ShopifyRolesAndPermissionsSeeder extends Seeder
             ['name' => 'Export Logs', 'slug' => 'logs.export', 'group' => 'logs'],
 
             // Reports & Analytics
+            ['name' => 'View Analytics', 'slug' => 'analytics.view', 'group' => 'reports'],
             ['name' => 'View Reports', 'slug' => 'reports.view', 'group' => 'reports'],
             ['name' => 'Export Reports', 'slug' => 'reports.export', 'group' => 'reports'],
 
@@ -142,7 +143,7 @@ class ShopifyRolesAndPermissionsSeeder extends Seeder
                     'webhooks.view',
                     'sync.run', 'sync.logs',
                     'logs.view',
-                    'reports.view', 'reports.export',
+                    'analytics.view', 'reports.view', 'reports.export',
                     'bulk.products', 'bulk.inventory', 'bulk.export',
                 ],
             ],
@@ -182,7 +183,7 @@ class ShopifyRolesAndPermissionsSeeder extends Seeder
                     'products.view',
                     'collections.view', 'collections.create', 'collections.edit',
                     'discounts.view', 'discounts.create', 'discounts.edit', 'discounts.delete',
-                    'reports.view', 'reports.export',
+                    'analytics.view', 'reports.view', 'reports.export',
                 ],
             ],
             [
@@ -212,6 +213,7 @@ class ShopifyRolesAndPermissionsSeeder extends Seeder
                     'fulfillments.view',
                     'sync.logs',
                     'logs.view',
+                    'analytics.view',
                     'reports.view',
                 ],
             ],

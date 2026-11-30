@@ -26,17 +26,17 @@ class SyncCollectionsCommand extends Command
         }
 
         $stores = $storeDomain
-            ? [$repository->findByDomain($storeDomain)]
+            ? collect([$repository->findByDomain($storeDomain)])->filter()
             : $repository->getActiveStores();
 
-        if (empty($stores) || (count($stores) === 1 && $stores[0] === null)) {
+        if ($stores->isEmpty()) {
             $this->error('No stores found to sync.');
             return self::FAILURE;
         }
 
-        foreach ($stores as $store) {
-            if (!$store) continue;
+        $failed = false;
 
+        foreach ($stores as $store) {
             $this->info("📦 Syncing collections for {$store->shop_domain}...");
 
             if ($dryRun) {
@@ -46,17 +46,23 @@ class SyncCollectionsCommand extends Command
 
             $syncRun = $syncer->sync($store);
 
-            if ($syncRun->status === 'completed') {
+            if (empty($syncRun->errors)) {
                 $counts = $syncRun->counts ?? [];
                 $this->info("  ✅ Synced {$counts['total']} collections");
                 $this->line("     Created: {$counts['created']}, Updated: {$counts['updated']}");
                 $this->line("     Duration: {$syncRun->duration_ms}ms");
             } else {
+                $failed = true;
                 $this->error("  ❌ Sync failed: " . implode(', ', $syncRun->errors ?? []));
             }
         }
 
         $this->newLine();
+
+        if ($failed) {
+            return self::FAILURE;
+        }
+
         $this->info('✅ Collection sync complete!');
 
         return self::SUCCESS;

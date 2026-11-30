@@ -7,6 +7,7 @@ namespace LaravelShopifySdk\Filament\Pages;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use LaravelShopifySdk\Auth\StoreRepository;
 use LaravelShopifySdk\Filament\NavigationGroup;
 use LaravelShopifySdk\Filament\NavigationIcon;
 use LaravelShopifySdk\Filament\Traits\HasShopifyPermissions;
@@ -117,7 +118,8 @@ class Analytics extends Page
             return $asked;
         }
 
-        $configured = $stores->firstWhere('shop_domain', (string) config('shopify.single_store.shop_domain'));
+        $domain = StoreRepository::normalizeDomain((string) config('shopify.single_store.shop_domain'));
+        $configured = $stores->first(fn (Store $store): bool => strtolower((string) $store->shop_domain) === $domain);
 
         return (int) (($configured ?? $stores->first())?->id ?? 0);
     }
